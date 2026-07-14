@@ -4,10 +4,14 @@
 #ifndef GETMAINLIGHT_INCLUDED
 #define GETMAINLIGHT_INCLUDED
 
+// Manually include URP Lighting to ensure GetMainLight() works in Unlit Shader Graphs
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
 void GetMainLightData_float(float3 WorldPos, out float3 Direction, out float3 Color, out float ShadowAtten)
 {
-#if defined(SHADERGRAPH_PREVIEW) || !defined(UNIVERSAL_LIGHTING_INCLUDED)
-    Direction   = float3(0.5, 0.5, 0);
+#if defined(SHADERGRAPH_PREVIEW)
+    // Normalize preview direction to accurately simulate a directional light
+    Direction   = normalize(float3(0.5, 0.5, 0));
     Color       = float3(1, 1, 1);
     ShadowAtten = 1.0;
 #else

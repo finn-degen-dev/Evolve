@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Associates a Unity View GameObject with its backing Simulation Data
 public class BoneTag : MonoBehaviour
 {
     public SimBone bone;
+    public float SkinRadius; // Populated by CreatureFleshBuilder, read by OrganBuilder
 }
 
 public class SkeletonVisualizer : MonoBehaviour
@@ -14,8 +14,7 @@ public class SkeletonVisualizer : MonoBehaviour
     
     public void BuildSkeletonView(SimBone rootSimBone)
     {
-        if (boneMaterial == null)
-            boneMaterial = new Material(Shader.Find("Sprites/Default"));
+        if (boneMaterial == null) boneMaterial = new Material(Shader.Find("Sprites/Default"));
             
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
@@ -41,10 +40,8 @@ public class SkeletonVisualizer : MonoBehaviour
 
         LineRenderer lr = boneObj.AddComponent<LineRenderer>();
         lr.material = boneMaterial;
-        lr.startWidth = 0.1f;
-        lr.endWidth = 0.02f;
-        lr.positionCount = 2;
-        lr.useWorldSpace = true;
+        lr.startWidth = 0.1f; lr.endWidth = 0.02f;
+        lr.positionCount = 2; lr.useWorldSpace = true;
         
         Color boneColor = Color.cyan;
         if (simBone.Type == LimbType.Manipulator) boneColor = Color.green;
@@ -52,8 +49,7 @@ public class SkeletonVisualizer : MonoBehaviour
         if (simBone.Type == LimbType.Horn) boneColor = Color.gray;
         if (simBone.IsEndEffector && simBone.Type == LimbType.Leg) boneColor = Color.red;
         
-        lr.startColor = boneColor;
-        lr.endColor = Color.white;
+        lr.startColor = boneColor; lr.endColor = Color.white;
         
         GameObject textObj = new GameObject("InfoLabel");
         textObj.transform.SetParent(boneObj.transform);
@@ -61,10 +57,7 @@ public class SkeletonVisualizer : MonoBehaviour
         
         TextMesh tm = textObj.AddComponent<TextMesh>();
         tm.text = $"{simBone.Name}\n{simBone.Type}\nLen: {simBone.Length:F1}";
-        tm.characterSize = 0.05f;
-        tm.anchor = TextAnchor.MiddleCenter;
-        tm.alignment = TextAlignment.Center;
-        tm.color = Color.yellow;
+        tm.characterSize = 0.05f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = Color.yellow;
         
         _renderData.Add((boneObj.transform, simBone.Length, lr, tm));
         
@@ -74,15 +67,11 @@ public class SkeletonVisualizer : MonoBehaviour
             tipObj.transform.SetParent(boneObj.transform);
             tipObj.transform.localPosition = new Vector3(0, 0, simBone.Length);
             tipObj.transform.localRotation = Quaternion.identity;
-            
             BoneTag tipTag = tipObj.AddComponent<BoneTag>();
             tipTag.bone = simBone;
         }
         
-        foreach (var child in simBone.Children)
-        {
-            BuildBoneRecursive(child, boneObj.transform);
-        }
+        foreach (var child in simBone.Children) BuildBoneRecursive(child, boneObj.transform);
     }
     
     private void LateUpdate()
@@ -93,8 +82,7 @@ public class SkeletonVisualizer : MonoBehaviour
             {
                 data.lr.SetPosition(0, data.boneTransform.position);
                 data.lr.SetPosition(1, data.boneTransform.TransformPoint(Vector3.forward * data.length));
-                if (Camera.main != null)
-                    data.label.transform.rotation = Quaternion.LookRotation(data.label.transform.position - Camera.main.transform.position);
+                if (Camera.main != null) data.label.transform.rotation = Quaternion.LookRotation(data.label.transform.position - Camera.main.transform.position);
             }
         }
     }

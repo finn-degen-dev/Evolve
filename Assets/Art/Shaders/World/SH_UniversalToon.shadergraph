@@ -756,8 +756,8 @@
     "m_ObjectId": "1b8dbc2e562245aaa4170e4ca3831051",
     "m_Title": "Texture",
     "m_Position": {
-        "x": -827.0001831054688,
-        "y": -174.00001525878907
+        "x": -826.9999389648438,
+        "y": -174.00006103515626
     }
 }
 
@@ -824,8 +824,8 @@
     "m_ObjectId": "222396658455473085b5a750433e69f5",
     "m_Title": "Lighting",
     "m_Position": {
-        "x": -1168.0001220703125,
-        "y": -738.0001220703125
+        "x": -1167.9998779296875,
+        "y": -737.9999389648438
     }
 }
 
@@ -2774,7 +2774,7 @@
     "m_Hidden": false,
     "m_PerRendererData": false,
     "m_customAttributes": [],
-    "m_Value": 0.0,
+    "m_Value": 0.009999999776482582,
     "m_FloatType": 0,
     "m_LiteralFloatMode": false,
     "m_RangeValues": {
@@ -2841,9 +2841,9 @@
     "m_PerRendererData": false,
     "m_customAttributes": [],
     "m_Value": {
-        "r": 0.0,
-        "g": 0.0,
-        "b": 0.0,
+        "r": 0.6886792182922363,
+        "g": 0.5717337131500244,
+        "b": 0.6886792182922363,
         "a": 1.0
     },
     "isMainColor": false,

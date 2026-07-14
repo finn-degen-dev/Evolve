@@ -1,53 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum SymmetryType
-{
-    Bilateral,
-    Radial,
-    Asymmetrical
-}
+public enum SymmetryType { Bilateral, Radial, Asymmetrical }
+public enum LimbType { Leg, Manipulator, Horn, Tentacle, Tail, Head }
+public enum BodyRegionType { Head, Neck, Thorax, Abdomen, Tail, Limb }
+public enum TissueType { Soft, Muscle, Cartilage, Bone, Chitin, Keratin }
+public enum SurfaceFeatureType { None, Fur, Feather, Scale, Spike, Plate, Ridge, Frill }
 
-public enum LimbType
+public enum OrganType
 {
-    Leg,
-    Manipulator,
-    Horn,
-    Tentacle,
-    Tail,
-    Head
-}
-
-public enum BodyRegionType
-{
-    Head,
-    Neck,
-    Thorax,
-    Abdomen,
-    Tail,
-    Limb
-}
-
-public enum TissueType
-{
-    Soft,
-    Muscle,
-    Cartilage,
-    Bone,
-    Chitin,
-    Keratin
-}
-
-public enum SurfaceFeatureType
-{
-    None,
-    Fur,
-    Feather,
-    Scale,
-    Spike,
-    Plate,
-    Ridge,
-    Frill
+    None, Eye, Mouth, Ear, Nose, Antenna, Stinger, Lure
 }
 
 [System.Serializable]
@@ -126,10 +88,12 @@ public struct MembraneDNA
 [System.Serializable]
 public struct OrganDNA
 {
-    public string PrefabID;
+    public OrganType Type;
+    public string PrefabID;             
+    public string AttachedBoneName;     
     public int AttachedSegmentIndex;
-    public float SurfaceAngleAround;
-    public float SurfaceDepth;
+    public float SurfaceAngleAround;    
+    public float SurfaceDepth;          
     public float MorphWidth;
     public float MorphLength;
     public float MorphSharpness;
@@ -138,7 +102,7 @@ public struct OrganDNA
 [System.Serializable]
 public struct SkinDNA
 {
-    public Texture2D PatternMask;
+    public string PatternName; // Replaced Texture2D to decouple from Unity Assets
     public Color PrimaryColor;
     public Color SecondaryColor;
 }

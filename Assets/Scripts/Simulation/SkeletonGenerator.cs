@@ -7,12 +7,22 @@ public class SimCreatureState
     public Quaternion Rotation;
     public Vector3 Velocity;
     
-    // Granular Masses
+    // Phase 1 & 2: Granular Masses
     public float Mass;
     public float MuscleMass;
     public float FatMass;
     public float ArmorMass;
     public float FeatureMass;
+    
+    // Phase 3: Skin Biometrics (Display & Defense)
+    public float CamouflageRating;
+    public float WarningRating;
+    public float Attractiveness;
+
+    // Phase 4: Organ Biometrics
+    public float VisionRange;
+    public float HearingRange;
+    public float BiteDamage;
     
     public Vector3 CenterOfMass;
     public float BoundingRadius;
@@ -65,22 +75,47 @@ public static class SkeletonGenerator
     {
         float totalBoneLength = CalculateTotalBoneLength(state.RootBone);
         
-        // Granular Tissue Mass Calculation
+        // --- PHASE 2: Tissue Masses ---
         state.MuscleMass = dna.Tissue.MuscleMass;
         state.FatMass = dna.Tissue.FatMass;
         state.ArmorMass = dna.Tissue.ArmorMass;
         
         float featureVol = 0f;
         if (dna.Features.Type != SurfaceFeatureType.None)
-        {
             featureVol = dna.Features.Density * dna.Features.Length * dna.Features.Thickness * totalBoneLength * 2f;
-        }
         state.FeatureMass = featureVol;
 
-        // Base mass from skeleton + added mass from tissues and features
         float baseMass = totalBoneLength * 8f;
         state.Mass = baseMass + state.MuscleMass + state.FatMass + state.ArmorMass + state.FeatureMass;
         
+        // --- PHASE 3: Coloration Effects (Aposematism & Display) ---
+        // Warning rating increases with high contrast (e.g. bright red vs deep black)
+        float colorContrast = Vector4.Distance(dna.Skin.PrimaryColor, dna.Skin.SecondaryColor);
+        state.WarningRating = colorContrast * 10f; 
+        
+        // Attractiveness favors bright primary colors
+        float brightness = (dna.Skin.PrimaryColor.r + dna.Skin.PrimaryColor.g + dna.Skin.PrimaryColor.b) / 3f;
+        state.Attractiveness = brightness * 15f; 
+        
+        // --- PHASE 4: Organ Functionality ---
+        state.VisionRange = 0f;
+        state.HearingRange = 0f;
+        state.BiteDamage = 0f;
+
+        if (dna.Organs != null)
+        {
+            foreach (var organ in dna.Organs)
+            {
+                // Surface Area scales capabilities
+                float surfaceArea = organ.MorphWidth * organ.MorphLength;
+                
+                if (organ.Type == OrganType.Eye) state.VisionRange += 10f * surfaceArea;
+                if (organ.Type == OrganType.Ear) state.HearingRange += 20f * surfaceArea;
+                if (organ.Type == OrganType.Mouth) state.BiteDamage += 15f * organ.MorphSharpness * surfaceArea;
+            }
+        }
+
+        // --- PHASE 1: Locomotion & Physics ---
         List<Vector3> allPoints = new List<Vector3>();
         ComputeModelSpace(state.RootBone, Vector3.zero, Quaternion.identity, allPoints);
         Vector3 com = Vector3.zero;
@@ -120,8 +155,6 @@ public static class SkeletonGenerator
         
         float baseSpeed = (avgLegLength * 1.0f) + (bodyLength * 0.2f);
         float legCountMultiplier = 1f + (legs.Count * 0.05f);
-        
-        // Muscle increases speed, Armor and Fat penalize speed
         float muscleBonus = 1f + (state.MuscleMass * 0.1f);
         float weightPenalty = Mathf.Clamp01(1f - ((state.FatMass + state.ArmorMass + state.FeatureMass) * 0.02f));
         
@@ -143,7 +176,6 @@ public static class SkeletonGenerator
             postureCost = uprightPenalty * 20f;
         }
         
-        // Total energy cost factors in muscles burning more calories, and fat adding dead weight
         state.EnergyCost = (state.Mass * 0.2f) + (state.WalkSpeed * 2f) + postureCost + (state.MuscleMass * 1.5f);
     }
 
@@ -154,10 +186,7 @@ public static class SkeletonGenerator
         Vector3 boneEnd = boneStart + boneRot * (Vector3.forward * bone.Length);
         allPoints.Add(boneStart);
         allPoints.Add(boneEnd);
-        foreach (var child in bone.Children)
-        {
-            ComputeModelSpace(child, boneStart, boneRot, allPoints);
-        }
+        foreach (var child in bone.Children) ComputeModelSpace(child, boneStart, boneRot, allPoints);
     }
 
     private static float CalculateTotalBoneLength(SimBone bone)
@@ -189,10 +218,8 @@ public static class SkeletonGenerator
     {
         SimBone root = new SimBone
         {
-            Name = "Spine_0 (Root)",
-            Type = LimbType.Leg,
-            LocalPosition = Vector3.zero,
-            LocalRotation = Quaternion.identity,
+            Name = "Spine_0 (Root)", Type = LimbType.Leg,
+            LocalPosition = Vector3.zero, LocalRotation = Quaternion.identity,
             Length = dna.SpineSegmentLength
         };
         
@@ -203,10 +230,8 @@ public static class SkeletonGenerator
         {
             SimBone nextSpine = new SimBone
             {
-                Name = $"Spine_{i}",
-                Type = LimbType.Leg,
-                LocalPosition = new Vector3(0, 0, currentSpine.Length),
-                LocalRotation = Quaternion.identity,
+                Name = $"Spine_{i}", Type = LimbType.Leg,
+                LocalPosition = new Vector3(0, 0, currentSpine.Length), LocalRotation = Quaternion.identity,
                 Length = dna.SpineSegmentLength
             };
             currentSpine.Children.Add(nextSpine);
@@ -222,8 +247,7 @@ public static class SkeletonGenerator
         {
             SimBone nextTail = new SimBone
             {
-                Name = $"Tail_{i}",
-                Type = LimbType.Tail,
+                Name = $"Tail_{i}", Type = LimbType.Tail,
                 LocalPosition = (i == 1) ? Vector3.zero : new Vector3(0, 0, currentTail.Length),
                 LocalRotation = (i == 1) ? Quaternion.Euler(0, 180, 0) : Quaternion.identity,
                 Length = dna.TailSegmentLength
@@ -240,41 +264,31 @@ public static class SkeletonGenerator
                 int segmentIndex = Mathf.Clamp(limbDna.AttachedSegmentIndex, 0, spineBones.Count - 1);
                 SimBone attachBone = spineBones[segmentIndex];
                 string baseName = limbDna.Type.ToString();
-                
                 bool isCentral = (limbDna.Type == LimbType.Head || limbDna.AttachmentSpacing == 0f);
 
                 if (isCentral)
                 {
-                    GenerateLimbBranch(limbDna, attachBone, baseName,
-                        Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll),
-                        Vector3.zero);
+                    GenerateLimbBranch(limbDna, attachBone, baseName, Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll), Vector3.zero);
                     continue; 
                 }
                 
                 switch (dna.Symmetry)
                 {
                     case SymmetryType.Bilateral:
-                        GenerateLimbBranch(limbDna, attachBone, "L_" + baseName,
-                            Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll),
-                            new Vector3(-limbDna.AttachmentSpacing * 0.5f, 0, 0));
-                        GenerateLimbBranch(limbDna, attachBone, "R_" + baseName,
-                            Quaternion.Euler(limbDna.Pitch, -limbDna.Yaw, -limbDna.Roll),
-                            new Vector3(limbDna.AttachmentSpacing * 0.5f, 0, 0));
+                        GenerateLimbBranch(limbDna, attachBone, "L_" + baseName, Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll), new Vector3(-limbDna.AttachmentSpacing * 0.5f, 0, 0));
+                        GenerateLimbBranch(limbDna, attachBone, "R_" + baseName, Quaternion.Euler(limbDna.Pitch, -limbDna.Yaw, -limbDna.Roll), new Vector3(limbDna.AttachmentSpacing * 0.5f, 0, 0));
                         break;
                     case SymmetryType.Radial:
                         for (int r = 0; r < dna.RadialCount; r++)
                         {
-                            float angle = (360f / dna.RadialCount) * r;
-                            Quaternion radialRot = Quaternion.Euler(0, angle, 0);
+                            Quaternion radialRot = Quaternion.Euler(0, (360f / dna.RadialCount) * r, 0);
                             Quaternion finalRot = radialRot * Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll);
                             Vector3 offset = radialRot * new Vector3(0, 0, limbDna.AttachmentSpacing);
                             GenerateLimbBranch(limbDna, attachBone, $"{baseName}_{r}", finalRot, offset);
                         }
                         break;
                     case SymmetryType.Asymmetrical:
-                        GenerateLimbBranch(limbDna, attachBone, baseName,
-                            Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll),
-                            Vector3.zero);
+                        GenerateLimbBranch(limbDna, attachBone, baseName, Quaternion.Euler(limbDna.Pitch, limbDna.Yaw, limbDna.Roll), Vector3.zero);
                         break;
                 }
             }
@@ -299,11 +313,8 @@ public static class SkeletonGenerator
             
             SimBone joint = new SimBone
             {
-                Name = $"{prefix}_J{i}",
-                Type = limbDna.Type,
-                LocalPosition = localPos,
-                LocalRotation = localRot,
-                Length = len
+                Name = $"{prefix}_J{i}", Type = limbDna.Type,
+                LocalPosition = localPos, LocalRotation = localRot, Length = len
             };
             
             currentParent.Children.Add(joint);
@@ -314,9 +325,7 @@ public static class SkeletonGenerator
         if (limbDna.ChildLimbs != null)
         {
             foreach (var childLimb in limbDna.ChildLimbs)
-            {
                 GenerateLimbBranch(childLimb, currentParent, $"{prefix}_Sub", Quaternion.Euler(childLimb.Pitch, childLimb.Yaw, childLimb.Roll), Vector3.zero);
-            }
         }
     }
 }
