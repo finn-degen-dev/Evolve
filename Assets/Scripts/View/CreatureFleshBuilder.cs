@@ -349,7 +349,7 @@ public class CreatureFleshBuilder : MonoBehaviour
             float socketRadius = r0;
             
             if (isHead) { socketRadius = r0 * 1.1f; embedDepth = r0 * 1.0f; }
-            else { socketRadius = Mathf.Min(r0 * 1.6f, r0 + distToSpine * 0.5f); embedDepth = Mathf.Min(r0 * 2.5f, distToSpine * 0.9f); }
+            else { socketRadius = Mathf.Min(r0 * 1.15f, r0 + distToSpine * 0.25f); embedDepth = Mathf.Min(r0 * 1.5f, distToSpine * 0.8f); }
 
             rings.Add(new RingDef { position = chain[0].position - socketNormal * embedDepth, right = socketRight, up = socketUp, radius = socketRadius, weight = new BoneWeight { boneIndex0 = 0, weight0 = 1f } });
             
