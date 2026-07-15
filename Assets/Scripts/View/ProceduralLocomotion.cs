@@ -7,6 +7,9 @@ public class ProceduralLocomotion : MonoBehaviour
 public float posturePitch = 0f;
 [Range(0f, 1f)] public float spineStiffness = 0f;
 
+[Header("View Targets")]
+public Vector3 lookTarget;
+
 private SimCreatureState _simState;
 
 private class SpineSegment
@@ -58,6 +61,7 @@ public void InitializeLocomotion(SimCreatureState state)
     _limbs.Clear();
     _pathPositions.Clear();
     _pathRotations.Clear();
+    lookTarget = Vector3.zero;
     
     Transform currentSpine = transform.Find("Spine_0 (Root)");
     while (currentSpine != null)
@@ -178,7 +182,6 @@ public void InitializeLocomotion(SimCreatureState state)
                 if (restPlaneNormal.sqrMagnitude < 0.01f) restPlaneNormal = limb.attachedSpine.right;
                 limb.localPlaneNormal = limb.attachedSpine.InverseTransformDirection(restPlaneNormal);
                 
-                // Capture the initial un-twisted UP vector directly from the joint orientation
                 limb.stableUpLocal = limb.attachedSpine.InverseTransformDirection(limb.joints[0].up);
                 
                 _limbs.Add(limb);
@@ -373,10 +376,22 @@ void LateUpdate()
             Vector3 desiredPos = limb.attachedSpine.TransformPoint(limb.restingPositionLocal);
             if (limb.type == LimbType.Head)
             {
-                // Scale the wobble amplitude procedurally based on limb length to prevent the head from clipping into the body
                 float wobbleAmp = Mathf.Clamp(limb.totalLength * 0.1f, 0.02f, 0.2f);
                 desiredPos += limb.attachedSpine.up * Mathf.Sin(Time.time * _simState.WalkSpeed * 4f + limb.phaseOffset) * wobbleAmp;
                 desiredPos += limb.attachedSpine.forward * Mathf.Cos(Time.time * _simState.WalkSpeed * 2f + limb.phaseOffset) * (wobbleAmp * 0.5f);
+                
+                // Track LookTarget organically by bending the neck/head IK toward it
+                if (lookTarget != Vector3.zero)
+                {
+                    Vector3 toTarget = lookTarget - desiredPos;
+                    float dist = toTarget.magnitude;
+                    if (dist > 0.1f)
+                    {
+                        Vector3 pullDir = toTarget / dist;
+                        float pullStr = Mathf.Clamp(10f / Mathf.Max(dist, 1f), 0f, limb.totalLength * 0.7f);
+                        desiredPos += pullDir * pullStr;
+                    }
+                }
             }
             limb.ikTarget = desiredPos;
         }
@@ -449,7 +464,6 @@ private void ApplyFABRIK(LimbIK limb)
         }
     }
     
-    // Use a Parallel Transport Frame to absolutely prevent twisting
     Vector3 currentUp = limb.attachedSpine.TransformDirection(limb.stableUpLocal);
     Vector3 prevDir = Vector3.zero;
 
@@ -462,7 +476,6 @@ private void ApplyFABRIK(LimbIK limb)
             {
                 if (limb.type == LimbType.Leg || limb.type == LimbType.Manipulator)
                 {
-                    // Prevent shoulder/hip from twisting by projecting the stable up vector onto the orthogonal plane
                     Vector3 idealUp = limb.attachedSpine.TransformDirection(limb.stableUpLocal);
                     Vector3 projectedUp = Vector3.ProjectOnPlane(idealUp, dir).normalized;
                     
@@ -475,7 +488,6 @@ private void ApplyFABRIK(LimbIK limb)
                 }
                 else
                 {
-                    // Align the first joint's Up vector directly with the bend plane to completely prevent shoulder twisting
                     Vector3 upInPlane = Vector3.Cross(dir, planeNormal).normalized;
                     if (Vector3.Dot(upInPlane, currentUp) < 0f)
                     {
@@ -486,7 +498,6 @@ private void ApplyFABRIK(LimbIK limb)
             }
             else
             {
-                // For subsequent joints, swing the Up vector by exactly the angle the joint bent
                 Quaternion swing = Quaternion.FromToRotation(prevDir, dir);
                 currentUp = swing * currentUp;
             }
@@ -499,7 +510,7 @@ private void ApplyFABRIK(LimbIK limb)
     
     limb.joints[numJoints - 1].position = positions[numJoints - 1];
     if (numJoints >= 2) 
-        limb.joints[numJoints - 1].rotation = limb.joints[numJoints - 2].rotation; // Match last rotation for tip
+        limb.joints[numJoints - 1].rotation = limb.joints[numJoints - 2].rotation;
 }
 
 }

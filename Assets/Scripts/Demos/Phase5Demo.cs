@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-
 [RequireComponent(typeof(SkeletonVisualizer))]
 [RequireComponent(typeof(ProceduralLocomotion))]
 [RequireComponent(typeof(CreatureFleshBuilder))]
@@ -35,6 +34,8 @@ public class Phase5Demo : MonoBehaviour
     private float _cameraPitch = 30f;
     private Vector2 _lastMousePos;
 
+    private Vector3 _foodVelocity;
+
     async void Start()
     {
         _visualizer = GetComponent<SkeletonVisualizer>();
@@ -59,8 +60,6 @@ public class Phase5Demo : MonoBehaviour
         
         await handle.Task; 
 
-
-
         _simEnv = new SimEnvironment();
         
         BuildUI();
@@ -70,12 +69,37 @@ public class Phase5Demo : MonoBehaviour
 
     private void Update()
     {
-        // Move the food target in a large circle to trigger chasing behavior
+        // Dynamic, erratic prey movement
         if (_foodTarget != null)
         {
-            float t = Time.time * 0.5f;
-            _foodTarget.transform.position = new Vector3(Mathf.Sin(t) * 12f, 0.5f, Mathf.Cos(t) * 12f);
+            float t = Time.time;
+            
+            // Perlin noise acceleration
+            Vector3 randomForce = new Vector3(
+                Mathf.PerlinNoise(t * 0.8f, 0) - 0.5f,
+                0,
+                Mathf.PerlinNoise(0, t * 0.8f) - 0.5f
+            ) * 15f;
+            
+            _foodVelocity += randomForce * Time.deltaTime;
+            
+            // Elastic pull towards center to keep it in the arena
+            Vector3 centerPull = (Vector3.zero - _foodTarget.transform.position) * 0.5f;
+            _foodVelocity += centerPull * Time.deltaTime;
+            
+            // Flee from predator (creature)
+            Vector3 fleeVector = _foodTarget.transform.position - transform.position;
+            if (fleeVector.sqrMagnitude < 25f)
+            {
+                _foodVelocity += fleeVector.normalized * (10f * Time.deltaTime);
+            }
+
+            _foodVelocity = Vector3.ClampMagnitude(_foodVelocity, 8f);
+            _foodTarget.transform.position += _foodVelocity * Time.deltaTime;
+            _foodTarget.transform.position = new Vector3(_foodTarget.transform.position.x, 0.5f, _foodTarget.transform.position.z);
+            
             _simEnv.TargetPosition = _foodTarget.transform.position;
+            _locomotion.lookTarget = _simEnv.TargetPosition; // Feed target to View Layer for IK/Eye tracking
         }
 
         if (_simState != null)
@@ -119,13 +143,14 @@ public class Phase5Demo : MonoBehaviour
                 _lastMousePos = currentMousePos;
             }
             
-            // Camera tracks the center point between the creature and the food
             Vector3 trackPos = transform.position;
             if (_foodTarget != null) trackPos = Vector3.Lerp(transform.position, _foodTarget.transform.position, 0.3f);
             
             Quaternion rotation = Quaternion.Euler(_cameraPitch, _cameraYaw, 0);
             Vector3 targetCamPos = trackPos + Vector3.up * 1f + rotation * new Vector3(0, 0, -_cameraDistance);
-            _demoCamera.transform.position = Vector3.Lerp(_demoCamera.transform.position, targetCamPos, Time.deltaTime * 5f);
+            
+            // Smoother camera tracking to handle erratic prey
+            _demoCamera.transform.position = Vector3.Lerp(_demoCamera.transform.position, targetCamPos, Time.deltaTime * 3f);
             _demoCamera.transform.LookAt(trackPos + Vector3.up * 1f);
         }
     }
@@ -148,7 +173,7 @@ public class Phase5Demo : MonoBehaviour
         title.style.color = Color.white;
         panel.Add(title);
         
-        Label desc = new Label("Creature acts purely on neural evaluation. It tracks the target using sensory input and applies force to walk and turn.");
+        Label desc = new Label("Creature acts purely on neural evaluation. The prey now exhibits panic and evasion.");
         desc.style.whiteSpace = WhiteSpace.Normal;
         desc.style.color = new Color(0.7f, 0.7f, 0.7f);
         desc.style.marginTop = 10;
@@ -194,7 +219,6 @@ public class Phase5Demo : MonoBehaviour
         AnimalDNA dna = new AnimalDNA();
         dna.Morphogenesis = new MorphogenesisDNA { GlobalGrowthRate = 1f, Regions = new List<BodyRegionDNA>() };
         
-        // Define a Biped Predator Body
         dna.BodyPlan = new BodyPlanDNA { 
             Symmetry = SymmetryType.Bilateral, SpineSegments = 4, SpineSegmentLength = 0.8f, TailSegments = 3, TailSegmentLength = 0.8f, PosturePitch = 15f, SpineStiffness = 0.4f, 
             Limbs = new List<LimbDNA> { 
@@ -213,28 +237,18 @@ public class Phase5Demo : MonoBehaviour
             new OrganDNA { Type = OrganType.Mouth, AttachedBoneName = "Head_J1", NormalizedAttachment = 0.9f, SurfaceAngleAround = 0, SurfaceDepth = 0.1f, MorphWidth = 1.0f, MorphLength = 1.5f, MorphSharpness = 3.0f }
         };
 
-        // --- BRAIN SETUP ---
-        // A Braitenberg-style vehicle neural network
         dna.Brain = new BrainDNA {
             Nodes = new List<NodeDNA> {
-                // Node 0: Constant Drive
                 new NodeDNA { ID = 0, Type = NodeType.Sensor, SubType = (int)SensorType.Constant, BaseValue = 1f },
-                // Node 1: Target Angle Sensor (-1 to 1 based on left/right relative to target)
                 new NodeDNA { ID = 1, Type = NodeType.Sensor, SubType = (int)SensorType.TargetAngle },
-                // Node 2: Vision Proximity Sensor (0 to 1 based on distance)
                 new NodeDNA { ID = 2, Type = NodeType.Sensor, SubType = (int)SensorType.Vision },
-                // Node 3: Move Actuator
                 new NodeDNA { ID = 3, Type = NodeType.Actuator, SubType = (int)ActuatorType.Move },
-                // Node 4: Turn Actuator
                 new NodeDNA { ID = 4, Type = NodeType.Actuator, SubType = (int)ActuatorType.Turn }
             },
             Synapses = new List<SynapseDNA> {
-                // Base forward movement (idle walk)
                 new SynapseDNA { SourceNodeID = 0, TargetNodeID = 3, Weight = 0.4f },
-                // If it sees the target, speed up the walk
-                new SynapseDNA { SourceNodeID = 2, TargetNodeID = 3, Weight = 0.6f },
-                // Turn directly toward the target angle
-                new SynapseDNA { SourceNodeID = 1, TargetNodeID = 4, Weight = 1.0f }
+                new SynapseDNA { SourceNodeID = 2, TargetNodeID = 3, Weight = 0.8f },
+                new SynapseDNA { SourceNodeID = 1, TargetNodeID = 4, Weight = 1.2f } // slightly more aggressive turn weight
             }
         };
 
@@ -245,8 +259,6 @@ public class Phase5Demo : MonoBehaviour
         _locomotion.spineStiffness = dna.BodyPlan.SpineStiffness;
         
         _simState = SkeletonGenerator.GenerateCreatureState(dna, transform.position);
-        
-        // Boost vision range heavily for the demo so it locks onto the target quickly
         _simState.VisionRange = 50f;
         
         _visualizer.BuildSkeletonView(_simState.RootBone);

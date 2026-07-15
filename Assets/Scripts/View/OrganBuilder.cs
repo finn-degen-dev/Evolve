@@ -200,6 +200,9 @@ public class OrganBuilder : MonoBehaviour
         root.transform.localScale = new Vector3(organ.MorphWidth * baseScale, organ.MorphWidth * baseScale, organ.MorphLength * baseScale);
 
         SetupIDAndLayer(root, creatureId);
+        
+        // Add Lifelike animation script
+        root.AddComponent<EyeAnimator>();
     }
 
     private Mesh CreateProceduralEyeMesh(float sharpness, bool isRightEye)
@@ -350,6 +353,9 @@ public class OrganBuilder : MonoBehaviour
         MeshRenderer botMr = botJaw.AddComponent<MeshRenderer>();
         botMr.material = _skinMat;
         SetupIDAndLayer(botJaw, creatureId);
+        
+        // Add Lifelike animation script
+        botJaw.AddComponent<JawAnimator>();
 
         if (organ.MorphSharpness > 0)
         {
@@ -592,3 +598,137 @@ public class OrganBuilder : MonoBehaviour
     }
 }
 
+// =========================================================================
+// LIFELIKE ORGAN ANIMATORS
+// =========================================================================
+
+public class EyeAnimator : MonoBehaviour
+{
+    private Vector3 _baseScale;
+    private Quaternion _baseLocalRot;
+    private float _blinkTimer;
+    private float _blinkDuration = 0.12f;
+    private bool _isBlinking;
+    private float _blinkTime;
+    
+    private ProceduralLocomotion _loco;
+
+    void Start() 
+    {
+        _baseScale = transform.localScale;
+        _baseLocalRot = transform.localRotation;
+        _blinkTimer = Random.Range(1f, 5f);
+        _loco = GetComponentInParent<ProceduralLocomotion>();
+    }
+
+    void Update() 
+    {
+        // 1. Organic Random Blinking
+        if (_isBlinking) 
+        {
+            _blinkTime += Time.deltaTime;
+            float t = _blinkTime / _blinkDuration;
+            if (t >= 1f) 
+            {
+                _isBlinking = false;
+                transform.localScale = _baseScale;
+                _blinkTimer = Random.Range(1f, 7f);
+            } 
+            else 
+            {
+                float y = Mathf.PingPong(t * 2f, 1f); // 0 -> 1 -> 0
+                // Our procedural eyes have Z as forward and Y as up. Scaling Y squishes the skin naturally like an eyelid.
+                transform.localScale = new Vector3(_baseScale.x, Mathf.Lerp(_baseScale.y, _baseScale.y * 0.1f, y), _baseScale.z);
+            }
+        } 
+        else 
+        {
+            _blinkTimer -= Time.deltaTime;
+            if (_blinkTimer <= 0) 
+            {
+                _isBlinking = true;
+                _blinkTime = 0;
+            }
+        }
+
+        // 2. Active Prey Tracking
+        if (_loco != null && _loco.lookTarget != Vector3.zero) 
+        {
+            Vector3 toTarget = _loco.lookTarget - transform.position;
+            if (toTarget.sqrMagnitude < 600f) // Only track if within ~25 meters
+            {
+                // Smoothly slerp towards the target
+                Quaternion targetRot = Quaternion.LookRotation(toTarget, transform.parent.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 6f);
+                
+                // Limit the eyeball's local rotation so it doesn't spin backwards into the head
+                float currentAngle = Quaternion.Angle(_baseLocalRot, transform.localRotation);
+                if (currentAngle > 35f) 
+                {
+                    transform.localRotation = Quaternion.Slerp(_baseLocalRot, transform.localRotation, 35f / currentAngle);
+                }
+            } 
+            else 
+            {
+                // Revert to resting position slowly
+                transform.localRotation = Quaternion.Slerp(transform.localRotation, _baseLocalRot, Time.deltaTime * 2f);
+            }
+        }
+    }
+}
+
+public class JawAnimator : MonoBehaviour
+{
+    private Quaternion _baseRot;
+    private float _noiseOffset;
+    private float _twitchTimer;
+    private float _targetOpenAngle;
+    private float _currentOpenAngle;
+    
+    private ProceduralLocomotion _loco;
+
+    void Start() 
+    {
+        _baseRot = transform.localRotation;
+        _noiseOffset = Random.value * 100f;
+        _twitchTimer = Random.Range(0.5f, 2f);
+        _loco = GetComponentInParent<ProceduralLocomotion>();
+    }
+
+    void Update() 
+    {
+        _twitchTimer -= Time.deltaTime;
+        bool isBiting = false;
+
+        // If the creature is actively chasing and gets right up on the target, snap jaws open aggressively!
+        if (_loco != null && _loco.lookTarget != Vector3.zero) 
+        {
+            float dist = Vector3.Distance(transform.position, _loco.lookTarget);
+            if (dist < 4f) 
+            {
+                isBiting = true;
+                _targetOpenAngle = 45f; // Wide open!
+            }
+        }
+
+        if (!isBiting) 
+        {
+            if (_twitchTimer <= 0) 
+            {
+                _twitchTimer = Random.Range(0.5f, 3.5f);
+                _targetOpenAngle = Random.Range(0f, 15f); // Subtly open and close
+            }
+        }
+        
+        // Simulates continuous breathing / panting
+        float breathSpeed = isBiting ? 5f : 2f;
+        float breath = Mathf.Sin(Time.time * breathSpeed + _noiseOffset) * 2f;
+        
+        // Smooth out the jaw snapping speed based on aggression state
+        float snapSpeed = isBiting ? 15f : 5f;
+        _currentOpenAngle = Mathf.Lerp(_currentOpenAngle, _targetOpenAngle, Time.deltaTime * snapSpeed);
+        
+        // Apply rotation (Lower Jaw opens positively on the X axis)
+        transform.localRotation = _baseRot * Quaternion.Euler(_currentOpenAngle + Mathf.Max(0, breath), 0, 0);
+    }
+}
