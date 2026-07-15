@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 
 public class CreatureFleshBuilder : MonoBehaviour
 {
-    // Stores loaded textures decoupled from DNA
-    public Dictionary<string, Texture2D> availableTextures = new Dictionary<string, Texture2D>();
+    // Stores loaded skin profiles decoupled from DNA
+    public Dictionary<string, SkinProfile> availableSkins = new Dictionary<string, SkinProfile>();
 
     private class RingDef
     {
@@ -75,11 +75,11 @@ public class CreatureFleshBuilder : MonoBehaviour
         if (mat.HasProperty("_Col1")) mat.SetColor("_Col1", c1);
         if (mat.HasProperty("_Col2")) mat.SetColor("_Col2", c2);
 
-        // Apply dynamically loaded texture by string name
-        if (!string.IsNullOrEmpty(dna.Skin.PatternName) && availableTextures.TryGetValue(dna.Skin.PatternName, out Texture2D tex))
+        // Apply dynamically loaded skin profile by string name
+        if (!string.IsNullOrEmpty(dna.Skin.PatternName) && availableSkins.TryGetValue(dna.Skin.PatternName, out SkinProfile skin))
         {
-            if (mat.HasProperty("_Tex")) mat.SetTexture("_Tex", tex); 
-            if (mat.HasProperty("_TexScale")) mat.SetVector("_TexScale", new Vector4(2, 4, 0, 0)); 
+            if (mat.HasProperty("_Tex") && skin.BaseTexture != null) mat.SetTexture("_Tex", skin.BaseTexture); 
+            if (mat.HasProperty("_TexScale")) mat.SetVector("_TexScale", new Vector4(skin.TextureScale.x, skin.TextureScale.y, 0, 0)); 
             
             if (mat.HasProperty("_USE_TEXTURE")) mat.SetFloat("_USE_TEXTURE", 1f);
             mat.EnableKeyword("_USE_TEXTURE");

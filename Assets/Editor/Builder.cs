@@ -3,6 +3,8 @@ using UnityEngine;
 using System.Linq;
 using System;
 using System.IO;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings;
 
 public class Builder {
     public static void Build() {
@@ -17,6 +19,11 @@ public class Builder {
             bool buildLinux = args.Contains("-buildLinux");
 
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+
+            // Force Addressables to compile before building the player
+            Debug.Log("Building Addressables...");
+            AddressableAssetSettings.BuildPlayerContent();
+            Debug.Log("Addressables Built!");
 
             if (buildWebGL)
                 BuildPipeline.BuildPlayer(scenes, Path.Combine(buildPath, "WebGL"), BuildTarget.WebGL, BuildOptions.None);

@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 [RequireComponent(typeof(SkeletonVisualizer))]
 [RequireComponent(typeof(ProceduralLocomotion))]
@@ -29,7 +32,7 @@ public class Phase2Demo : MonoBehaviour
     private float _cameraPitch = 20f;
     private Vector2 _lastMousePos;
 
-    void Start()
+    async void Start()
     {
         _visualizer = GetComponent<SkeletonVisualizer>();
         _locomotion = GetComponent<ProceduralLocomotion>();
@@ -37,16 +40,11 @@ public class Phase2Demo : MonoBehaviour
         _uiDocument = GetComponent<UIDocument>();
         _demoCamera = GetComponentInChildren<Camera>();
         
-        #if UNITY_EDITOR
-        string path = "Assets/Art/Textures/Creatures";
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("t:Texture2D", new[] { path });
-        foreach (var guid in guids) 
-        {
-            string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            Texture2D tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-            if (tex != null) _fleshBuilder.availableTextures[tex.name] = tex;
-        }
-        #endif
+        var handle = Addressables.LoadAssetsAsync<SkinProfile>("CreatureSkins", profile => {
+            if (profile != null) _fleshBuilder.availableSkins[profile.name] = profile;
+        });
+        
+        await handle.Task; 
 
         if (_demoCamera == null)
         {
@@ -197,7 +195,7 @@ public class Phase2Demo : MonoBehaviour
                 dna.BodyPlan = GetTentacleAlienDNA(); 
                 dna.Membranes = new MembraneDNA { WebbingAmount = 1f }; 
                 dna.Tissue = new TissueDNA { MuscleMass = 3f, FatMass = 1f, ArmorMass = 0f };
-                dna.Skin = new SkinDNA { PatternName = "textureTest", PrimaryColor = new Color(0.3f, 0.1f, 0.7f, 1f), SecondaryColor = new Color(0.1f, 0.8f, 0.6f, 1f) };
+                dna.Skin = new SkinDNA { PatternName = "Dots", PrimaryColor = new Color(0.3f, 0.1f, 0.7f, 1f), SecondaryColor = new Color(0.1f, 0.8f, 0.6f, 1f) };
                 break;
             case CreatureType.Lizard:
                 dna.BodyPlan = GetLizardDNA();
@@ -245,3 +243,4 @@ public class Phase2Demo : MonoBehaviour
     private BodyPlanDNA GetMammalDNA() { return new BodyPlanDNA { Symmetry = SymmetryType.Bilateral, SpineSegments = 4, SpineSegmentLength = 0.8f, TailSegments = 2, TailSegmentLength = 0.5f, PosturePitch = 0f, SpineStiffness = 0.5f, Limbs = new List<LimbDNA> { new LimbDNA { Type = LimbType.Head, AttachedSegmentIndex = 0, JointCount = 2, BoneLengths = new float[] { 0.5f, 0.4f }, Pitch = -20, Yaw = 0, Roll = 0, AttachmentSpacing = 0f }, new LimbDNA { Type = LimbType.Leg, AttachedSegmentIndex = 0, JointCount = 3, BoneLengths = new float[] { 0.7f, 0.7f, 0.2f }, Pitch = 90, Yaw = -10, Roll = 0, AttachmentSpacing = 0.8f }, new LimbDNA { Type = LimbType.Leg, AttachedSegmentIndex = 3, JointCount = 3, BoneLengths = new float[] { 0.8f, 0.8f, 0.2f }, Pitch = 90, Yaw = -10, Roll = 0, AttachmentSpacing = 0.8f } } }; }
     #endregion
 }
+

@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Default Local Group
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Default Local Group
+  m_GUID: bb592abd1f8632d50ab89393c943a418
+  m_SerializeEntries:
+  - m_GUID: 3b069467796982449baad67860a0cb83
+    m_Address: Assets/Scriptable Objects/Creatures/Dots.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 66cf7f64841370e598e5a509ef207a9b
+    m_Address: Assets/Art/Textures/Creatures/Giraffe.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7cd8cb2dea62bb4afb821b5e50b06aa8
+    m_Address: Assets/Art/Textures/Creatures/StripesButDifferent.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9e75c7566f36bcaa79464d05e26b9aca
+    m_Address: Assets/Art/Textures/Creatures/Stripes.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a4653e85b1b0f49febaa68a930a2468b
+    m_Address: Assets/Art/Textures/Creatures/Fluffy.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e1c83a148444fd1968c8b11dcee25efe
+    m_Address: Assets/Art/Textures/Creatures/StripesFlipped.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e1e1f03ef80f0498e9e4053116aff0f3
+    m_Address: Assets/Art/Textures/Creatures/FluffyFlipped.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e4cb7903fd27de3a1bfe42423c65e5f9
+    m_Address: Assets/Art/Textures/Creatures/GiraffeButDifferent.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ebbadc11ff178d57992694fe3d5bee0c
+    m_Address: Assets/Art/Textures/Creatures/Rough.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fc06239ea95e55e8886a7d1f94921f00
+    m_Address: Assets/Art/Textures/Creatures/Scales.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 5724a13da2d0da02aa7c242507894772, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 5110af154a86752238b191a57dba2a9c, type: 2}
+    - {fileID: 11400000, guid: 1e6eaa6055beabacbb0aaf0d8be47437, type: 2}

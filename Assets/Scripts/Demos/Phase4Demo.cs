@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 
 [RequireComponent(typeof(SkeletonVisualizer))]
 [RequireComponent(typeof(ProceduralLocomotion))]
@@ -32,7 +35,7 @@ private float _cameraYaw = -30f;
 private float _cameraPitch = 20f;
 private Vector2 _lastMousePos;
 
-void Start()
+async void Start()
 {
     _visualizer = GetComponent<SkeletonVisualizer>();
     _locomotion = GetComponent<ProceduralLocomotion>();
@@ -41,17 +44,10 @@ void Start()
     _uiDocument = GetComponent<UIDocument>();
     _demoCamera = GetComponentInChildren<Camera>();
 
-    // Dynamically load all available textures from your specific path cleanly
-    #if UNITY_EDITOR
-    string path = "Assets/Art/Textures/Creatures";
-    string[] guids = UnityEditor.AssetDatabase.FindAssets("t:Texture2D", new[] { path });
-    foreach (var guid in guids) 
-    {
-        string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-        Texture2D tex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-        if (tex != null) _fleshBuilder.availableTextures[tex.name] = tex;
-    }
-    #endif
+    var handle = Addressables.LoadAssetsAsync<SkinProfile>("CreatureSkins", profile => {
+            if (profile != null) _fleshBuilder.availableSkins[profile.name] = profile;
+    });
+    await handle.Task;
 
     if (_demoCamera == null)
     {
@@ -200,7 +196,7 @@ private void GenerateCreature()
             dna.BodyPlan = GetTentacleAlienDNA(); 
             dna.Membranes = new MembraneDNA { WebbingAmount = 1f }; 
             dna.Tissue = new TissueDNA { MuscleMass = 3f, FatMass = 1f, ArmorMass = 0f };
-            dna.Skin = new SkinDNA { PatternName = "textureTest", PrimaryColor = new Color(0.3f, 0.1f, 0.7f, 1f), SecondaryColor = new Color(0.1f, 0.8f, 0.6f, 1f) };
+            dna.Skin = new SkinDNA { PatternName = "Dots", PrimaryColor = new Color(0.3f, 0.1f, 0.7f, 1f), SecondaryColor = new Color(0.1f, 0.8f, 0.6f, 1f) };
             dna.Organs = new List<OrganDNA> {
                 new OrganDNA { Type = OrganType.Eye, AttachedBoneName = "Head_J2", NormalizedAttachment = 0.8f, SurfaceAngleAround = 0, SurfaceDepth = 0.05f, MorphWidth = 2.0f, MorphLength = 1.5f, MorphSharpness = 0.2f },
                 new OrganDNA { Type = OrganType.Ear, AttachedBoneName = "Head_J1", NormalizedAttachment = 0.5f, SurfaceAngleAround = 90, SurfaceDepth = 0.0f, MorphWidth = 1.5f, MorphLength = 1.5f },

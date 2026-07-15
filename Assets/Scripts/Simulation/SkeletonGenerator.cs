@@ -1,8 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+public class SimEnvironment
+{
+    public Vector3 TargetPosition;
+    public bool IsThreat;
+}
+
 public class SimCreatureState
 {
+    public AnimalDNA DNA;
     public Vector3 Position;
     public Quaternion Rotation;
     public Vector3 Velocity;
@@ -24,22 +31,134 @@ public class SimCreatureState
     public float HearingRange;
     public float BiteDamage;
     
+    // Phase 5: Brain State
+    public float[] BrainNodes;
+
     public Vector3 CenterOfMass;
     public float BoundingRadius;
     public SimBone RootBone;
-    public float WalkSpeed;
+    public float WalkSpeed; // This acts as Base/Max speed
+    public float CurrentSpeed;
     public float TurnSpeed;
     public float StepDistance;
     public float StepHeight;
     public float EnergyCost;
     public float Heading;
 
-    public void UpdateSimulation(float dt)
+    public void InitializeBrain()
     {
-        Heading += TurnSpeed * dt;
-        Rotation = Quaternion.Euler(0, Heading, 0);
-        Velocity = Rotation * Vector3.forward * WalkSpeed;
-        Position += Velocity * dt;
+        if (DNA.Brain.Nodes == null) return;
+        BrainNodes = new float[DNA.Brain.Nodes.Count];
+    }
+
+    public void UpdateBrain(float dt, SimEnvironment env)
+    {
+        if (DNA.Brain.Nodes == null || DNA.Brain.Synapses == null) return;
+        if (BrainNodes == null || BrainNodes.Length != DNA.Brain.Nodes.Count) InitializeBrain();
+
+        float[] nextNodes = new float[BrainNodes.Length];
+
+        // 1. Process Sensors and Memories
+        for (int i = 0; i < DNA.Brain.Nodes.Count; i++)
+        {
+            var node = DNA.Brain.Nodes[i];
+            if (node.Type == NodeType.Sensor)
+            {
+                if (node.SubType == (int)SensorType.Constant) 
+                {
+                    nextNodes[i] = node.BaseValue;
+                }
+                else if (env != null)
+                {
+                    float dist = Vector3.Distance(Position, env.TargetPosition);
+                    
+                    if (node.SubType == (int)SensorType.Vision)
+                    {
+                        if (dist < VisionRange) nextNodes[i] = 1f - (dist / VisionRange);
+                        else nextNodes[i] = 0f;
+                    }
+                    if (node.SubType == (int)SensorType.Smell)
+                    {
+                        if (dist < VisionRange * 2f) nextNodes[i] = 1f - (dist / (VisionRange * 2f));
+                        else nextNodes[i] = 0f;
+                    }
+                    if (node.SubType == (int)SensorType.TargetAngle)
+                    {
+                        Vector3 dir = (env.TargetPosition - Position).normalized;
+                        float angle = Vector3.SignedAngle(Rotation * Vector3.forward, dir, Vector3.up);
+                        nextNodes[i] = Mathf.Clamp(angle / 90f, -1f, 1f); // -1 (left) to 1 (right)
+                    }
+                }
+            }
+            else if (node.Type == NodeType.Memory)
+            {
+                nextNodes[i] = BrainNodes[i]; // Retain state by default
+            }
+        }
+
+        // 2. Propagate Synapses
+        foreach (var syn in DNA.Brain.Synapses)
+        {
+            if (syn.SourceNodeID >= 0 && syn.SourceNodeID < BrainNodes.Length &&
+                syn.TargetNodeID >= 0 && syn.TargetNodeID < BrainNodes.Length)
+            {
+                nextNodes[syn.TargetNodeID] += BrainNodes[syn.SourceNodeID] * syn.Weight;
+            }
+        }
+
+        // 3. Apply Activation Functions
+        for (int i = 0; i < DNA.Brain.Nodes.Count; i++)
+        {
+            var node = DNA.Brain.Nodes[i];
+            if (node.Type == NodeType.Math)
+            {
+                if (node.SubType == (int)MathType.Invert) 
+                    nextNodes[i] = 1f - Mathf.Clamp01(nextNodes[i]);
+                else 
+                    nextNodes[i] = (float)System.Math.Tanh(nextNodes[i]); 
+            }
+        }
+
+        BrainNodes = nextNodes;
+
+        // 4. Evaluate Actuators
+        float moveCmd = 0f;
+        float turnCmd = 0f;
+
+        for (int i = 0; i < DNA.Brain.Nodes.Count; i++)
+        {
+            var node = DNA.Brain.Nodes[i];
+            if (node.Type == NodeType.Actuator)
+            {
+                if (node.SubType == (int)ActuatorType.Move) moveCmd += BrainNodes[i];
+                if (node.SubType == (int)ActuatorType.Turn) turnCmd += BrainNodes[i];
+            }
+        }
+
+        // 5. Apply behavioral commands to creature state
+        float maxSpeed = Mathf.Max(WalkSpeed, 0.5f);
+        CurrentSpeed = Mathf.Clamp(moveCmd, -0.5f, 1f) * maxSpeed;
+        Heading += Mathf.Clamp(turnCmd, -1f, 1f) * TurnSpeed * dt * 50f;
+    }
+
+    public void UpdateSimulation(float dt, SimEnvironment env = null)
+    {
+        if (DNA.Brain.Nodes != null && DNA.Brain.Nodes.Count > 0)
+        {
+            UpdateBrain(dt, env);
+            Rotation = Quaternion.Euler(0, Heading, 0);
+            Velocity = Rotation * Vector3.forward * CurrentSpeed;
+            Position += Velocity * dt;
+        }
+        else
+        {
+            // Default Phase 1-4 behavior (always walk forward)
+            CurrentSpeed = WalkSpeed;
+            Heading += TurnSpeed * dt;
+            Rotation = Quaternion.Euler(0, Heading, 0);
+            Velocity = Rotation * Vector3.forward * CurrentSpeed;
+            Position += Velocity * dt;
+        }
     }
 }
 
@@ -62,12 +181,14 @@ public static class SkeletonGenerator
         SimBone root = GenerateSkeleton(dna.BodyPlan);
         SimCreatureState state = new SimCreatureState
         {
+            DNA = dna,
             RootBone = root,
             Position = startPos,
             Rotation = Quaternion.identity,
             Heading = 0f
         };
         CalculateBiometrics(state, dna);
+        state.InitializeBrain();
         return state;
     }
 
@@ -177,6 +298,7 @@ public static class SkeletonGenerator
         }
         
         state.EnergyCost = (state.Mass * 0.2f) + (state.WalkSpeed * 2f) + postureCost + (state.MuscleMass * 1.5f);
+        state.CurrentSpeed = state.WalkSpeed;
     }
 
     private static void ComputeModelSpace(SimBone bone, Vector3 parentPos, Quaternion parentRot, List<Vector3> allPoints)
