@@ -194,3 +194,45 @@
     border-top-color: transparent;
     border-bottom-color: transparent;
 }
+
+/* =========================================================================
+   BRAIN VISUALIZER HUD
+   ========================================================================= */
+.brain-panel {
+    position: absolute; bottom: 20px; right: 20px;
+    width: 720px; height: 280px;
+    background-color: rgba(6, 26, 36, 0.95);
+    border-width: 2px; border-color: #2ED1E5; border-bottom-width: 6px;
+    transition: height 0.3s; overflow: hidden;
+}
+.brain-panel.collapsed {
+    height: 40px; border-bottom-width: 2px;
+}
+.brain-header {
+    height: 40px; background-color: rgba(2, 8, 12, 0.9);
+    flex-direction: row; align-items: center; padding: 0 10px;
+    justify-content: space-between; border-bottom-width: 2px; border-color: #2ED1E5;
+}
+.brain-title {
+    font-size: 20px; color: #00FFCC;
+}
+.brain-toggle-btn {
+    width: 30px; height: 30px; background-color: #0C6170;
+    color: white; border-width: 0; font-size: 16px; border-radius: 4px;
+}
+.brain-toggle-btn:hover { background-color: #128699; }
+.brain-graph-area {
+    position: relative; flex-grow: 1; overflow: hidden;
+}
+.brain-node {
+    position: absolute; width: 130px; height: 50px;
+    background-color: rgba(20, 25, 30, 0.95);
+    border-radius: 6px; border-top-width: 4px; border-width: 1px; border-color: #111;
+    padding: 2px 5px; justify-content: space-between;
+}
+.brain-node-title {
+    font-size: 14px; color: #B0FBFF; -unity-text-align: middle-center;
+}
+.brain-node-value {
+    font-size: 18px; color: white; -unity-text-align: middle-center;
+}

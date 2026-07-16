@@ -15,7 +15,7 @@ MonoBehaviour:
   m_DefaultGroup: bb592abd1f8632d50ab89393c943a418
   m_currentHash:
     serializedVersion: 2
-    Hash: 32f8007175122f9459337fb90eb479e5
+    Hash: 31de8143e3a0966a09005fa1c326e844
   m_OptimizeCatalogSize: 0
   m_BuildRemoteCatalog: 0
   m_CatalogRequestsTimeout: 0
@@ -102,6 +102,7 @@ MonoBehaviour:
     m_LabelNames:
     - default
     - CreatureSkins
+    - FloraProfiles
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: ad8738fbb17d4de689edad36ff2f3c70, type: 2}

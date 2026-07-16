@@ -15,16 +15,46 @@ MonoBehaviour:
   m_GroupName: Default Local Group
   m_GUID: bb592abd1f8632d50ab89393c943a418
   m_SerializeEntries:
+  - m_GUID: 044ec1103141d2c3e851b52054db53f9
+    m_Address: Assets/Scriptable Objects/Plants/PineNeedles.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3b069467796982449baad67860a0cb83
     m_Address: Assets/Scriptable Objects/Creatures/Dots.asset
     m_ReadOnly: 0
     m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 52dfa34c1513c6c9ab445a001c33b7b9
+    m_Address: Assets/Scriptable Objects/Plants/AlienBark.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 539dae71b2c91ec8c82a86ff92f5d057
+    m_Address: Assets/Scriptable Objects/Plants/RoughBark.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5755b27a4330ba94b945c060d07023d6
+    m_Address: Assets/Scriptable Objects/Plants/StripedBark.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 66cf7f64841370e598e5a509ef207a9b
     m_Address: Assets/Art/Textures/Creatures/Giraffe.asset
     m_ReadOnly: 0
     m_SerializedLabels:
     - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b6d49e9a47f8ca368d353fc029dcb9b
+    m_Address: Assets/Scriptable Objects/Plants/Broadleaf.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 7cd8cb2dea62bb4afb821b5e50b06aa8
     m_Address: Assets/Art/Textures/Creatures/StripesButDifferent.asset
@@ -43,6 +73,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d317ef92fa0ee6759877ef6034974d45
+    m_Address: Assets/Scriptable Objects/Plants/AlienLeaf.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e1c83a148444fd1968c8b11dcee25efe
     m_Address: Assets/Art/Textures/Creatures/StripesFlipped.asset
@@ -67,6 +103,12 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - CreatureSkins
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ee2c2518d971cad40beace08e199b411
+    m_Address: Assets/Scriptable Objects/Plants/StripedLeaf.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - FloraProfiles
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: fc06239ea95e55e8886a7d1f94921f00
     m_Address: Assets/Art/Textures/Creatures/Scales.asset

@@ -7,6 +7,24 @@ public class SimEnvironment
     public bool IsThreat;
 }
 
+public class SimPlantState
+{
+    public PlantDNA DNA;
+    public Vector3 Position;
+    public float Age;
+    public float MaxAge;
+    public float GrowthScale;
+    public float Water;
+    public float Sunlight;
+
+    public void UpdateSimulation(float dt)
+    {
+        Age += dt;
+        float maturity = Mathf.Clamp01(Age / MaxAge);
+        GrowthScale = Mathf.Lerp(0.1f, 1.0f, maturity);
+    }
+}
+
 public class SimCreatureState
 {
     public AnimalDNA DNA;
@@ -31,8 +49,14 @@ public class SimCreatureState
     public float HearingRange;
     public float BiteDamage;
     
-    // Phase 5: Brain State
+    // Phase 5: Brain & Biometrics
+    public float Energy = 100f;
+    public float Health = 100f;
+    public float Age = 0f;
+    public float Pain = 0f;
+    public float SimTime = 0f;
     public float[] BrainNodes;
+    public float[] Hormones;
 
     public Vector3 CenterOfMass;
     public float BoundingRadius;
@@ -49,6 +73,7 @@ public class SimCreatureState
     {
         if (DNA.Brain.Nodes == null) return;
         BrainNodes = new float[DNA.Brain.Nodes.Count];
+        Hormones = new float[System.Enum.GetValues(typeof(HormoneType)).Length];
     }
 
     public void UpdateBrain(float dt, SimEnvironment env)
@@ -58,16 +83,18 @@ public class SimCreatureState
 
         float[] nextNodes = new float[BrainNodes.Length];
 
-        // 1. Process Sensors and Memories
+        // 1. Process Sensors 
         for (int i = 0; i < DNA.Brain.Nodes.Count; i++)
         {
             var node = DNA.Brain.Nodes[i];
             if (node.Type == NodeType.Sensor)
             {
-                if (node.SubType == (int)SensorType.Constant) 
-                {
-                    nextNodes[i] = node.BaseValue;
-                }
+                if (node.SubType == (int)SensorType.Constant) nextNodes[i] = node.BaseValue;
+                else if (node.SubType == (int)SensorType.Energy) nextNodes[i] = Energy / 100f;
+                else if (node.SubType == (int)SensorType.Health) nextNodes[i] = Health / 100f;
+                else if (node.SubType == (int)SensorType.Pain) nextNodes[i] = Pain;
+                else if (node.SubType == (int)SensorType.Velocity) nextNodes[i] = CurrentSpeed / Mathf.Max(0.1f, WalkSpeed);
+                else if (node.SubType == (int)SensorType.Time) nextNodes[i] = SimTime;
                 else if (env != null)
                 {
                     float dist = Vector3.Distance(Position, env.TargetPosition);
@@ -90,38 +117,99 @@ public class SimCreatureState
                     }
                 }
             }
-            else if (node.Type == NodeType.Memory)
-            {
-                nextNodes[i] = BrainNodes[i]; // Retain state by default
-            }
         }
 
-        // 2. Propagate Synapses
-        foreach (var syn in DNA.Brain.Synapses)
-        {
-            if (syn.SourceNodeID >= 0 && syn.SourceNodeID < BrainNodes.Length &&
-                syn.TargetNodeID >= 0 && syn.TargetNodeID < BrainNodes.Length)
-            {
-                nextNodes[syn.TargetNodeID] += BrainNodes[syn.SourceNodeID] * syn.Weight;
-            }
-        }
-
-        // 3. Apply Activation Functions
+        // 2. Evaluate Block-Coding Logic (Math, Actuators, Memories) 
+        // Zero GC Allocation logic
         for (int i = 0; i < DNA.Brain.Nodes.Count; i++)
         {
             var node = DNA.Brain.Nodes[i];
-            if (node.Type == NodeType.Math)
+            if (node.Type != NodeType.Sensor)
             {
-                if (node.SubType == (int)MathType.Invert) 
-                    nextNodes[i] = 1f - Mathf.Clamp01(nextNodes[i]);
-                else 
-                    nextNodes[i] = (float)System.Math.Tanh(nextNodes[i]); 
+                int inputCount = 0;
+                float sum = 0f;
+                float prod = 1f;
+                float min = float.MaxValue;
+                float max = float.MinValue;
+
+                for (int s = 0; s < DNA.Brain.Synapses.Count; s++)
+                {
+                    var syn = DNA.Brain.Synapses[s];
+                    if (syn.TargetNodeID == i && syn.SourceNodeID >= 0 && syn.SourceNodeID < BrainNodes.Length)
+                    {
+                        float val = BrainNodes[syn.SourceNodeID] * syn.Weight;
+                        sum += val;
+                        prod *= val;
+                        if (val < min) min = val;
+                        if (val > max) max = val;
+                        inputCount++;
+                    }
+                }
+
+                float output = 0f;
+                if (inputCount > 0)
+                {
+                    if (node.Type == NodeType.Math)
+                    {
+                        switch ((MathType)node.SubType)
+                        {
+                            case MathType.Linear:
+                            case MathType.Add:
+                                output = sum;
+                                break;
+                            case MathType.Multiply:
+                                output = prod;
+                                break;
+                            case MathType.Min:
+                                output = min;
+                                break;
+                            case MathType.Max:
+                                output = max;
+                                break;
+                            case MathType.Sigmoid:
+                                output = 1f / (1f + Mathf.Exp(-sum));
+                                break;
+                            case MathType.Tanh:
+                                output = (float)System.Math.Tanh(sum);
+                                break;
+                            case MathType.Relu:
+                                output = Mathf.Max(0, sum);
+                                break;
+                            case MathType.Invert:
+                                output = 1f - Mathf.Clamp01(sum);
+                                break;
+                            case MathType.Threshold:
+                                output = sum > node.BaseValue ? 1f : 0f;
+                                break;
+                            case MathType.Sine:
+                                output = Mathf.Sin(sum);
+                                break;
+                        }
+                    }
+                    else
+                    {
+                        output = sum;
+                        
+                        if (node.Type == NodeType.Memory)
+                        {
+                            // Blend previous state smoothly
+                            output = Mathf.Lerp(BrainNodes[i], output, 0.1f);
+                        }
+                    }
+                }
+                else if (node.Type == NodeType.Memory)
+                {
+                    // Memory decays slowly if it loses input
+                    output = BrainNodes[i] * 0.99f;
+                }
+                
+                nextNodes[i] = output;
             }
         }
 
         BrainNodes = nextNodes;
 
-        // 4. Evaluate Actuators
+        // 3. Evaluate Actuators and Hormones output impacts on creature state
         float moveCmd = 0f;
         float turnCmd = 0f;
 
@@ -133,22 +221,43 @@ public class SimCreatureState
                 if (node.SubType == (int)ActuatorType.Move) moveCmd += BrainNodes[i];
                 if (node.SubType == (int)ActuatorType.Turn) turnCmd += BrainNodes[i];
             }
+            else if (node.Type == NodeType.Hormone)
+            {
+                int hType = node.SubType;
+                if (hType >= 0 && hType < Hormones.Length)
+                {
+                    // Smoothly adjust internal hormone level
+                    Hormones[hType] = Mathf.Lerp(Hormones[hType], Mathf.Clamp01(BrainNodes[i]), dt * 2f);
+                }
+            }
         }
 
-        // 5. Apply behavioral commands to creature state
-        float maxSpeed = Mathf.Max(WalkSpeed, 0.5f);
+        float adrenaline = Hormones[(int)HormoneType.Adrenaline];
+        float fear = Hormones[(int)HormoneType.Fear];
+        float aggression = Hormones[(int)HormoneType.Aggression];
+        
+        // Adrenaline & Aggression physically boost the top walking speed threshold
+        float maxSpeed = Mathf.Max(WalkSpeed, 0.5f) * (1f + adrenaline * 0.8f + aggression * 0.4f);
         CurrentSpeed = Mathf.Clamp(moveCmd, -0.5f, 1f) * maxSpeed;
-        Heading += Mathf.Clamp(turnCmd, -1f, 1f) * TurnSpeed * dt * 50f;
+        
+        // Lowered multiplier from 50f to 25f so the T-Rex doesn't death-spiral past its target
+        Heading += Mathf.Clamp(turnCmd, -1f, 1f) * TurnSpeed * dt * 25f * (1f + fear * 0.5f);
     }
 
     public void UpdateSimulation(float dt, SimEnvironment env = null)
     {
+        SimTime += dt;
+        
         if (DNA.Brain.Nodes != null && DNA.Brain.Nodes.Count > 0)
         {
             UpdateBrain(dt, env);
             Rotation = Quaternion.Euler(0, Heading, 0);
             Velocity = Rotation * Vector3.forward * CurrentSpeed;
             Position += Velocity * dt;
+            
+            // Dynamic energy consumption based on baseline costs plus actual activity
+            Energy -= (CurrentSpeed * 0.5f + 0.1f) * dt;
+            if (Energy < 0f) Energy = 0f;
         }
         else
         {
@@ -185,7 +294,9 @@ public static class SkeletonGenerator
             RootBone = root,
             Position = startPos,
             Rotation = Quaternion.identity,
-            Heading = 0f
+            Heading = 0f,
+            Energy = 100f,
+            Health = 100f
         };
         CalculateBiometrics(state, dna);
         state.InitializeBrain();
@@ -210,11 +321,9 @@ public static class SkeletonGenerator
         state.Mass = baseMass + state.MuscleMass + state.FatMass + state.ArmorMass + state.FeatureMass;
         
         // --- PHASE 3: Coloration Effects (Aposematism & Display) ---
-        // Warning rating increases with high contrast (e.g. bright red vs deep black)
         float colorContrast = Vector4.Distance(dna.Skin.PrimaryColor, dna.Skin.SecondaryColor);
         state.WarningRating = colorContrast * 10f; 
         
-        // Attractiveness favors bright primary colors
         float brightness = (dna.Skin.PrimaryColor.r + dna.Skin.PrimaryColor.g + dna.Skin.PrimaryColor.b) / 3f;
         state.Attractiveness = brightness * 15f; 
         
@@ -227,7 +336,6 @@ public static class SkeletonGenerator
         {
             foreach (var organ in dna.Organs)
             {
-                // Surface Area scales capabilities
                 float surfaceArea = organ.MorphWidth * organ.MorphLength;
                 
                 if (organ.Type == OrganType.Eye) state.VisionRange += 10f * surfaceArea;

@@ -8,7 +8,7 @@
         <!-- SIDEBAR NAVIGATION -->
         <ui:VisualElement class="sidebar">
             <ui:VisualElement name="logo" class="sidebar-logo" />
-            <ui:Label text="V3.0.6" class="sidebar-subtitle" /> 
+            <ui:Label text="V3.1.0" class="sidebar-subtitle" /> 
             
             <ui:VisualElement class="spacer" />
             

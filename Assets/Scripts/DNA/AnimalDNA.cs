@@ -13,12 +13,10 @@ public enum OrganType
 }
 
 public enum NodeType { Sensor, Math, Memory, Hormone, Actuator }
-public enum SensorType { Vision, Smell, Hearing, Energy, TargetAngle, Constant }
-public enum MathType { Add, Multiply, Threshold, Compare, Invert }
-public enum ActuatorType { Move, Turn, Bite, Vocalize, Mate }
+public enum SensorType { Vision, Smell, Hearing, Energy, TargetAngle, Constant, Pain, Velocity, Time, Health }
+public enum MathType { Linear, Sigmoid, Tanh, Relu, Invert, Threshold, Sine, Add, Multiply, Min, Max }
+public enum ActuatorType { Move, Turn, Bite, Vocalize, Mate, Eat, Flee }
 public enum HormoneType { Adrenaline, Fear, Aggression, MatingDrive }
-
-
 
 [System.Serializable]
 public struct LimbDNA
@@ -123,6 +121,7 @@ public struct NodeDNA
     public NodeType Type;
     public int SubType;
     public float BaseValue; // used for constants or thresholds
+    public Vector2 UIDesignPos; // Coordinates for the live Brain Graph visualization
 }
 
 [System.Serializable]
@@ -151,4 +150,21 @@ public struct AnimalDNA
     public List<OrganDNA> Organs;
     public SkinDNA Skin;
     public BrainDNA Brain;
+}
+
+[System.Serializable]
+public struct PlantDNA
+{
+    public int MaxDepth;
+    public int BranchesPerNode;
+    public float BranchAnglePitch;
+    public float BranchAngleYaw;
+    public float InternodeLength;
+    public float LeafSize;
+    public float Phototropism;
+    public float Gravitropism;
+    public Color LeafColor;
+    public Color FruitColor;
+    public string BarkPattern;
+    public string LeafPattern;
 }
