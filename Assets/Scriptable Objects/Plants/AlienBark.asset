@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FloraProfile
   ProfileName: AlienBark
   BaseTexture: {fileID: 2800000, guid: a985b23a96ff4e682a8f45940158bc04, type: 3}
-  TextureScale: {x: 1, y: 1}
+  TextureScale: {x: 4, y: 4}

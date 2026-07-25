@@ -22,7 +22,7 @@ public class PlantVisualizer : MonoBehaviour
             if (shader == null) shader = Shader.Find("Standard");
             branchMaterial = new Material(shader);
             
-            Color c1 = new Color(0.35f, 0.25f, 0.15f);
+            Color c1 = new Color(0.5f, 0.4f, 0.3f);
             Color c2 = new Color(c1.r * 0.75f, c1.g * 0.75f, c1.b * 0.8f + 0.05f); // Subtly darker, tiny blue shift
             
             if (branchMaterial.HasProperty("_Col1")) branchMaterial.SetColor("_Col1", c1);
@@ -85,7 +85,6 @@ public class PlantVisualizer : MonoBehaviour
         branchObj.AddComponent<MeshFilter>().sharedMesh = branchMesh;
         MeshRenderer branchMR = branchObj.AddComponent<MeshRenderer>();
         branchMR.sharedMaterial = branchMaterial;
-        SetupIDAndLayer(branchObj, plantId, branchMesh);
 
         // Make sure the ID pass knows this branch shouldn't be clipped
         MaterialPropertyBlock branchMpb = new MaterialPropertyBlock();
@@ -100,7 +99,6 @@ public class PlantVisualizer : MonoBehaviour
         leafObj.AddComponent<MeshFilter>().sharedMesh = leafMesh;
         MeshRenderer leafMR = leafObj.AddComponent<MeshRenderer>();
         leafMR.sharedMaterial = leafMaterial;
-        SetupIDAndLayer(leafObj, plantId, leafMesh);
 
         // Apply MaterialPropertyBlock so the Override Material (ID Pass) picks up the texture to perform Alpha Clipping properly!
         MaterialPropertyBlock leafMpb = new MaterialPropertyBlock();
@@ -135,20 +133,6 @@ public class PlantVisualizer : MonoBehaviour
             mat.DisableKeyword("USE_TEXTURE");
             mat.DisableKeyword("USE_TEXTURE_ON");
         }
-    }
-    
-    private void SetupIDAndLayer(GameObject obj, uint creatureId, Mesh mesh)
-    {
-        int layer = LayerMask.NameToLayer("ID");
-        if (layer > -1) obj.layer = layer;
-        
-        IDMapObject idObj = obj.AddComponent<IDMapObject>();
-        idObj.groupId = creatureId;
-
-        Color32 idColor32 = new Color32((byte)((creatureId) & 0xFF), (byte)((creatureId >> 8) & 0xFF), (byte)((creatureId >> 16) & 0xFF), (byte)((creatureId >> 24) & 0xFF));
-        Color32[] colors32 = new Color32[mesh.vertexCount];
-        for (int i = 0; i < colors32.Length; i++) colors32[i] = idColor32;
-        mesh.colors32 = colors32;
     }
 
     private void GenerateBranch(Vector3 start, Vector3 dir, int depth, float startV, PlantDNA dna, float scale, List<Vector3> verts, List<Vector2> vUvs, List<int> tris, List<Vector3> lVerts, List<Vector2> lUvs, List<int> lTris, List<Color> lColors)
@@ -198,8 +182,10 @@ public class PlantVisualizer : MonoBehaviour
         for (int i = 0; i < radialSegments; i++)
         {
             int baseIdx = vStart + i * 2;
-            tris.Add(baseIdx); tris.Add(baseIdx + 1); tris.Add(baseIdx + 2);
-            tris.Add(baseIdx + 2); tris.Add(baseIdx + 1); tris.Add(baseIdx + 3);
+            
+            // Front/Outward Clockwise Winding for normal mapping correctness
+            tris.Add(baseIdx); tris.Add(baseIdx + 2); tris.Add(baseIdx + 1);
+            tris.Add(baseIdx + 1); tris.Add(baseIdx + 2); tris.Add(baseIdx + 3);
         }
 
         // Generate leaves at the extremities of the plant network
@@ -214,8 +200,7 @@ public class PlantVisualizer : MonoBehaviour
             Vector3 tilt = new Vector3(Random.Range(-0.1f, 0.1f), Random.Range(-0.1f, 0.1f), Random.Range(-0.1f, 0.1f)) * leafSize;
             Vector3 fwdOff = (modifiedDir * leafSize) + tilt;
             
-            // Standard Quad 2D setup facing outwards perfectly mapping to (0,0)->(1,1) UV space
-            
+            // Front Verts - Standard Quad 2D setup facing outwards perfectly mapping to (0,0)->(1,1) UV space
             // Bottom-Left (0, 0)
             lVerts.Add(end - leafRight); lUvs.Add(new Vector2(0, 0));
             // Top-Left (0, 1)
@@ -225,21 +210,28 @@ public class PlantVisualizer : MonoBehaviour
             // Bottom-Right (1, 0)
             lVerts.Add(end + leafRight); lUvs.Add(new Vector2(1, 0));
 
+            // Back Verts - Exact same locations, isolated for independent normal calculations
+            lVerts.Add(end - leafRight); lUvs.Add(new Vector2(0, 0));
+            lVerts.Add(end + fwdOff - leafRight); lUvs.Add(new Vector2(0, 1));
+            lVerts.Add(end + fwdOff + leafRight); lUvs.Add(new Vector2(1, 1));
+            lVerts.Add(end + leafRight); lUvs.Add(new Vector2(1, 0));
+
             // Front Winding (Clockwise)
             lTris.Add(lvStart); lTris.Add(lvStart + 1); lTris.Add(lvStart + 2);
             lTris.Add(lvStart); lTris.Add(lvStart + 2); lTris.Add(lvStart + 3);
             
             // Back Winding (Counter-Clockwise)
-            lTris.Add(lvStart); lTris.Add(lvStart + 2); lTris.Add(lvStart + 1);
-            lTris.Add(lvStart); lTris.Add(lvStart + 3); lTris.Add(lvStart + 2);
+            lTris.Add(lvStart + 4); lTris.Add(lvStart + 6); lTris.Add(lvStart + 5);
+            lTris.Add(lvStart + 4); lTris.Add(lvStart + 7); lTris.Add(lvStart + 6);
 
             Color varColor = new Color(
-                Mathf.Clamp01(dna.LeafColor.r + Random.Range(-0.05f, 0.05f)),
-                Mathf.Clamp01(dna.LeafColor.g + Random.Range(-0.05f, 0.05f)),
-                Mathf.Clamp01(dna.LeafColor.b + Random.Range(-0.05f, 0.05f))
+                Mathf.Clamp01(dna.LeafColor.r + Random.Range(-0.15f, 0.15f)),
+                Mathf.Clamp01(dna.LeafColor.g + Random.Range(-0.15f, 0.15f)),
+                Mathf.Clamp01(dna.LeafColor.b + Random.Range(-0.15f, 0.15f))
             );
             
-            for (int i = 0; i < 4; i++) lColors.Add(varColor);
+            // Apply color to all 8 created vertices
+            for (int i = 0; i < 8; i++) lColors.Add(varColor);
         }
 
         // Spawn child branches recursively using mathematical fractal patterns

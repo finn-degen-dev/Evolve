@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FloraProfile
   ProfileName: StripedBark
   BaseTexture: {fileID: 2800000, guid: 3db65c89fc124e40fb09afb1ab233001, type: 3}
-  TextureScale: {x: 1, y: 1}
+  TextureScale: {x: 4, y: 4}

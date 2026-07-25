@@ -23,7 +23,7 @@ public class Phase6Demo : MonoBehaviour
     private List<PlantVisualizer> _visualizers = new List<PlantVisualizer>();
     private Dictionary<string, FloraProfile> _availableFlora = new Dictionary<string, FloraProfile>();
 
-    private float _cameraDistance = 120f;
+    private float _cameraDistance = 40f;
     private float _cameraYaw = 45f;
     private float _cameraPitch = 25f;
     private Vector2 _lastMousePos;
@@ -83,7 +83,7 @@ public class Phase6Demo : MonoBehaviour
             {
                 var mouse = UnityEngine.InputSystem.Mouse.current;
                 float scroll = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(scroll) > 0.01f) _cameraDistance = Mathf.Clamp(_cameraDistance - Mathf.Sign(scroll) * 4f, 5f, 250f);
+                if (Mathf.Abs(scroll) > 0.01f) _cameraDistance = Mathf.Clamp(_cameraDistance - Mathf.Sign(scroll) * 4f, 5f, 100f);
                 Vector2 currentMousePos = mouse.position.ReadValue();
                 if (mouse.rightButton.wasPressedThisFrame) _lastMousePos = currentMousePos;
                 if (mouse.rightButton.isPressed)
@@ -213,13 +213,13 @@ public class Phase6Demo : MonoBehaviour
         switch(type)
         {
             case PlantType.OakTree:
-                return new PlantDNA { MaxDepth = 4, BranchesPerNode = 3, BranchAnglePitch = 45f, BranchAngleYaw = 120f, InternodeLength = 20.0f, LeafSize = 4f, Phototropism = 0.3f, Gravitropism = 0f, LeafColor = new Color(0.2f, 0.6f, 0.1f), BarkPattern = "RoughBark", LeafPattern = "Broadleaf" };
+                return new PlantDNA { MaxDepth = 4, BranchesPerNode = 3, BranchAnglePitch = 45f, BranchAngleYaw = 120f, InternodeLength = 4.0f, LeafSize = 1.5f, Phototropism = 0.3f, Gravitropism = 0f, LeafColor = new Color(0.2f, 0.6f, 0.1f), BarkPattern = "RoughBark", LeafPattern = "Broadleaf" };
             case PlantType.PineTree:
-                return new PlantDNA { MaxDepth = 5, BranchesPerNode = 4, BranchAnglePitch = 70f, BranchAngleYaw = 90f, InternodeLength = 15.0f, LeafSize = 3f, Phototropism = 0.5f, Gravitropism = 0.1f, LeafColor = new Color(0.1f, 0.4f, 0.2f), BarkPattern = "StripedBark", LeafPattern = "PineNeedles" };
+                return new PlantDNA { MaxDepth = 5, BranchesPerNode = 4, BranchAnglePitch = 70f, BranchAngleYaw = 90f, InternodeLength = 3.0f, LeafSize = 1.0f, Phototropism = 0.5f, Gravitropism = 0.1f, LeafColor = new Color(0.1f, 0.4f, 0.2f), BarkPattern = "StripedBark", LeafPattern = "PineNeedles" };
             case PlantType.Bush:
-                return new PlantDNA { MaxDepth = 3, BranchesPerNode = 4, BranchAnglePitch = 60f, BranchAngleYaw = 90f, InternodeLength = 6.0f, LeafSize = 2f, Phototropism = 0.1f, Gravitropism = -0.1f, LeafColor = new Color(0.4f, 0.8f, 0.2f), LeafPattern = "StripedLeaf" };
+                return new PlantDNA { MaxDepth = 3, BranchesPerNode = 4, BranchAnglePitch = 60f, BranchAngleYaw = 90f, InternodeLength = 1.2f, LeafSize = 0.6f, Phototropism = 0.1f, Gravitropism = -0.1f, LeafColor = new Color(0.4f, 0.8f, 0.2f), LeafPattern = "StripedLeaf" };
             case PlantType.AlienFlora:
-                return new PlantDNA { MaxDepth = 4, BranchesPerNode = 2, BranchAnglePitch = 30f, BranchAngleYaw = 180f, InternodeLength = 25.0f, LeafSize = 5f, Phototropism = -0.2f, Gravitropism = 0.3f, LeafColor = new Color(0.8f, 0.1f, 0.6f), BarkPattern = "AlienBark", LeafPattern = "AlienLeaf" };
+                return new PlantDNA { MaxDepth = 4, BranchesPerNode = 2, BranchAnglePitch = 30f, BranchAngleYaw = 180f, InternodeLength = 4.5f, LeafSize = 2.0f, Phototropism = -0.2f, Gravitropism = 0.3f, LeafColor = new Color(0.8f, 0.1f, 0.6f), BarkPattern = "AlienBark", LeafPattern = "AlienLeaf" };
         }
         return new PlantDNA();
     }
