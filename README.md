@@ -18,10 +18,10 @@ Instead of pre-authored maps or static character models, both the planet and its
 
 * **Climate & Biome Generation:** Hex-grid terrain classified by elevation, moisture, and latitude (including polar ice caps and multi-variant biome textures).
 * **Dynamic Rivers & Waterfalls:** Rivers flow downhill from high-altitude springs to the ocean, carving waterfalls across cliff drops and increasing local moisture (transforming surrounding arid tiles into lush vegetation).
-* **World Impressions:**
 
-![World Impressions](Devlogs/<impressions-grid>.png)
-![Poles and Depth Water Shading](Devlogs/<poles-and-water-bands>.png)
+![World Impressions](Devlogs/devlog-1.png)
+![Fixed Poles and Depth Water Shading](Devlogs/devlog3.png)
+![Rivers and Waterfalls](Devlogs/devlog6.png)
 
 ---
 
@@ -31,7 +31,7 @@ Instead of pre-authored maps or static character models, both the planet and its
 
 | Shoreline Foam | Underwater Ecosystems | Distance Foliage Culling |
 | :---: | :---: | :---: |
-| ![Foam](Devlogs/<foam>.png) | ![Underwater](Devlogs/<underwater>.png) | ![Culling](Devlogs/<culling>.png) |
+| ![Foam](Devlogs/devlog9.png) | ![Underwater](Devlogs/devlog5.png) | ![Culling](Devlogs/devlog10.png) |
 
 ---
 
@@ -40,7 +40,7 @@ Instead of pre-authored maps or static character models, both the planet and its
 * **Organ & Energy Trade-Offs:** Sensory and combat organs (*vision range, hearing range, bite damage*) scale creature capabilities at the cost of higher energy consumption and mass/speed adjustments.
 * **Survivability Heuristics:** Aposematic **warning ratings** (e.g., red predator coloration) vs. **attractiveness ratings**, plus physiological states like adrenaline speed bursts.
 
-![Procedural Creatures, Organs and Survivability](Devlogs/<creatures-organs-survivability>.png)
+![Procedural Creatures, Organs and Survivability](Devlogs/devlog11.png)
 
 ---
 
