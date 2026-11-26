@@ -95,7 +95,7 @@ chmod +x .nixos-unity-launcher.sh
 # ------------------------------------
 
 # Wrap the Editor with steam-run AND our compat launcher array
-UNITY_EXE=(steam-run "$PROJECT_PATH/.nixos-unity-launcher.sh" "$UNITY_EDITOR_PATH")
+UNITY_EXE=(unity-fhs "$PROJECT_PATH/.nixos-unity-launcher.sh" "$UNITY_EDITOR_PATH")
 
 UNITY_ARGS=(
   "${UNITY_EXE[@]}" -quit -batchmode -nographics

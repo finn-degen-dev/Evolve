@@ -21,7 +21,7 @@ public class SimPlantState
     {
         Age += dt;
         float maturity = Mathf.Clamp01(Age / MaxAge);
-        GrowthScale = Mathf.Lerp(0.1f, 1.0f, maturity);
+        GrowthScale = Mathf.Lerp(0.25f, 1.5f, maturity);
     }
 }
 
@@ -52,16 +52,26 @@ public class SimCreatureState
     // Phase 5: Brain & Biometrics
     public float Energy = 100f;
     public float Health = 100f;
+    public float Oxygen = 100f;
     public float Age = 0f;
     public float Pain = 0f;
     public float SimTime = 0f;
     public float[] BrainNodes;
     public float[] Hormones;
 
+    // Phase 7: Ecosystem & Evolution
+    public bool IsDead = false;
+    public float Fitness = 0f;
+
     public Vector3 CenterOfMass;
     public float BoundingRadius;
     public SimBone RootBone;
-    public float WalkSpeed; // This acts as Base/Max speed
+    
+    // Mobility Biometrics
+    public float WalkSpeed; // Base land speed
+    public float SwimSpeed; // Base aquatic speed
+    public bool IsAquatic;  // Has gills/water breathing apparatus
+    
     public float CurrentSpeed;
     public float TurnSpeed;
     public float StepDistance;
@@ -93,7 +103,7 @@ public class SimCreatureState
                 else if (node.SubType == (int)SensorType.Energy) nextNodes[i] = Energy / 100f;
                 else if (node.SubType == (int)SensorType.Health) nextNodes[i] = Health / 100f;
                 else if (node.SubType == (int)SensorType.Pain) nextNodes[i] = Pain;
-                else if (node.SubType == (int)SensorType.Velocity) nextNodes[i] = CurrentSpeed / Mathf.Max(0.1f, WalkSpeed);
+                else if (node.SubType == (int)SensorType.Velocity) nextNodes[i] = CurrentSpeed / Mathf.Max(0.1f, Mathf.Max(WalkSpeed, SwimSpeed));
                 else if (node.SubType == (int)SensorType.Time) nextNodes[i] = SimTime;
                 else if (env != null)
                 {
@@ -218,7 +228,9 @@ public class SimCreatureState
             var node = DNA.Brain.Nodes[i];
             if (node.Type == NodeType.Actuator)
             {
-                if (node.SubType == (int)ActuatorType.Move) moveCmd += BrainNodes[i];
+                if (node.SubType == (int)ActuatorType.Move || node.SubType == (int)ActuatorType.Swim) 
+                    moveCmd += BrainNodes[i];
+                    
                 if (node.SubType == (int)ActuatorType.Turn) turnCmd += BrainNodes[i];
             }
             else if (node.Type == NodeType.Hormone)
@@ -236,16 +248,19 @@ public class SimCreatureState
         float fear = Hormones[(int)HormoneType.Fear];
         float aggression = Hormones[(int)HormoneType.Aggression];
         
-        // Adrenaline & Aggression physically boost the top walking speed threshold
-        float maxSpeed = Mathf.Max(WalkSpeed, 0.5f) * (1f + adrenaline * 0.8f + aggression * 0.4f);
+        // Use highest available locomotion speed based on current environment (Assuming land for now until env integration)
+        float currentMaxCapability = WalkSpeed; // TODO: Check if env.Biome == Ocean and swap to SwimSpeed
+        
+        float maxSpeed = Mathf.Max(currentMaxCapability, 0.5f) * (1f + adrenaline * 0.8f + aggression * 0.4f);
         CurrentSpeed = Mathf.Clamp(moveCmd, -0.5f, 1f) * maxSpeed;
         
-        // Lowered multiplier from 50f to 25f so the T-Rex doesn't death-spiral past its target
         Heading += Mathf.Clamp(turnCmd, -1f, 1f) * TurnSpeed * dt * 25f * (1f + fear * 0.5f);
     }
 
     public void UpdateSimulation(float dt, SimEnvironment env = null)
     {
+        if (IsDead) return;
+
         SimTime += dt;
         
         if (DNA.Brain.Nodes != null && DNA.Brain.Nodes.Count > 0)
@@ -257,7 +272,6 @@ public class SimCreatureState
             
             // Dynamic energy consumption based on baseline costs plus actual activity
             Energy -= (CurrentSpeed * 0.5f + 0.1f) * dt;
-            if (Energy < 0f) Energy = 0f;
         }
         else
         {
@@ -267,6 +281,19 @@ public class SimCreatureState
             Rotation = Quaternion.Euler(0, Heading, 0);
             Velocity = Rotation * Vector3.forward * CurrentSpeed;
             Position += Velocity * dt;
+            
+            Energy -= (CurrentSpeed * 0.5f + 0.1f) * dt;
+        }
+
+        if (Energy <= 0f) 
+        {
+            Energy = 0f;
+            IsDead = true;
+        }
+        else
+        {
+            // Base fitness is survival time. Can be bolstered by ecosystem events (eating, mating)
+            Fitness += dt;
         }
     }
 }
@@ -296,7 +323,10 @@ public static class SkeletonGenerator
             Rotation = Quaternion.identity,
             Heading = 0f,
             Energy = 100f,
-            Health = 100f
+            Health = 100f,
+            Oxygen = 100f,
+            IsDead = false,
+            Fitness = 0f
         };
         CalculateBiometrics(state, dna);
         state.InitializeBrain();
@@ -327,10 +357,11 @@ public static class SkeletonGenerator
         float brightness = (dna.Skin.PrimaryColor.r + dna.Skin.PrimaryColor.g + dna.Skin.PrimaryColor.b) / 3f;
         state.Attractiveness = brightness * 15f; 
         
-        // --- PHASE 4: Organ Functionality ---
+        // --- PHASE 4 & Evolution Setup: Aquatic and Sensory Traits ---
         state.VisionRange = 0f;
         state.HearingRange = 0f;
         state.BiteDamage = 0f;
+        state.IsAquatic = false;
 
         if (dna.Organs != null)
         {
@@ -341,6 +372,7 @@ public static class SkeletonGenerator
                 if (organ.Type == OrganType.Eye) state.VisionRange += 10f * surfaceArea;
                 if (organ.Type == OrganType.Ear) state.HearingRange += 20f * surfaceArea;
                 if (organ.Type == OrganType.Mouth) state.BiteDamage += 15f * organ.MorphSharpness * surfaceArea;
+                if (organ.Type == OrganType.Gills) state.IsAquatic = true; // Allows breathing underwater
             }
         }
 
@@ -360,10 +392,15 @@ public static class SkeletonGenerator
         }
         state.BoundingRadius = Mathf.Sqrt(maxDistSq);
         
+        // Gather all functional appendages
         List<SimBone> legs = new List<SimBone>();
+        List<SimBone> fins = new List<SimBone>();
         FindEndEffectorsOfType(state.RootBone, LimbType.Leg, legs);
-        float maxLegLength = 0.1f;
-        float avgLegLength = 0.1f;
+        FindEndEffectorsOfType(state.RootBone, LimbType.Fin, fins);
+        FindEndEffectorsOfType(state.RootBone, LimbType.Flipper, fins);
+        
+        float maxLegLength = 0.02f;
+        float avgLegLength = 0.02f;
         if (legs.Count > 0)
         {
             float sum = 0f;
@@ -376,19 +413,32 @@ public static class SkeletonGenerator
             avgLegLength = sum / legs.Count;
         }
         
-        state.StepDistance = Mathf.Clamp(avgLegLength * 0.6f, 0.2f, 2.0f);
+        state.StepDistance = Mathf.Clamp(avgLegLength * 0.6f, 0.02f, 2.0f);
         state.StepHeight = avgLegLength * 0.25f;
         
         float bodyLength = (dna.BodyPlan.SpineSegments * dna.BodyPlan.SpineSegmentLength) + (dna.BodyPlan.TailSegments * dna.BodyPlan.TailSegmentLength);
-        if (bodyLength < 0.1f) bodyLength = 0.1f;
+        if (bodyLength < 0.02f) bodyLength = 0.02f;
         
+        // Terrain Speed Calculation
         float baseSpeed = (avgLegLength * 1.0f) + (bodyLength * 0.2f);
         float legCountMultiplier = 1f + (legs.Count * 0.05f);
         float muscleBonus = 1f + (state.MuscleMass * 0.1f);
         float weightPenalty = Mathf.Clamp01(1f - ((state.FatMass + state.ArmorMass + state.FeatureMass) * 0.02f));
         
-        state.WalkSpeed = Mathf.Max(0.5f, baseSpeed * legCountMultiplier * muscleBonus * weightPenalty * 0.6f);
-        state.TurnSpeed = 15f / (1f + state.BoundingRadius * 2f);
+        // Flippers and fins heavily penalize land movement
+        float aquaticLandPenalty = Mathf.Clamp01(1f - (fins.Count * 0.15f));
+        
+        // Adjusted base multiplier to fix overactive wandering
+        state.WalkSpeed = Mathf.Max(0.1f, baseSpeed * legCountMultiplier * muscleBonus * weightPenalty * 0.25f * aquaticLandPenalty);
+        state.TurnSpeed = 8f / (1f + state.BoundingRadius * 2f);
+        
+        // Swim Speed Calculation
+        float propulsionSurface = (fins.Count * 1.5f) + (dna.Membranes.WebbingAmount * legs.Count * 1.0f);
+        float buoyancyBonus = 1f + (state.FatMass * 0.05f); // Fat helps with buoyancy
+        float hydrodynamics = Mathf.Clamp01(1f - (state.ArmorMass * 0.05f)); // Armor drags in water
+        float tailPropulsion = (dna.BodyPlan.TailSegments * dna.BodyPlan.TailSegmentLength * 0.5f);
+        
+        state.SwimSpeed = Mathf.Max(0.1f, (propulsionSurface + tailPropulsion) * muscleBonus * buoyancyBonus * hydrodynamics);
         
         float postureCost = 0f;
         if (legs.Count == 2)

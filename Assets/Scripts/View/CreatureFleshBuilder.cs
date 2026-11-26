@@ -33,7 +33,10 @@ public class CreatureFleshBuilder : MonoBehaviour
             else DestroyImmediate(obj);
         }
 
-        uint creatureId = (uint)Random.Range(1, int.MaxValue);
+        uint creatureId = 1;
+        IDMapObject existingId = rootBoneTransform.GetComponent<IDMapObject>();
+        if (existingId != null) creatureId = existingId.groupId;
+        else creatureId = (uint)Random.Range(1, int.MaxValue);
 
         List<Transform> spineChain = GetSpineChain(rootBoneTransform);
         BuildChainMesh("BodyFlesh", spineChain, dna, true, creatureId, rootBoneTransform);
@@ -99,9 +102,13 @@ public class CreatureFleshBuilder : MonoBehaviour
     {
         obj.layer = LayerMask.NameToLayer("ID");
         IDMapObject idObj = obj.AddComponent<IDMapObject>();
-        idObj.groupId = creatureId;
+        if (idObj != null)
+        {
+            idObj.groupId = creatureId;
+            idObj.setColorsOnStart = false;
+        }
 
-        Color32 idColor32 = new Color32((byte)((creatureId) & 0xFF), (byte)((creatureId >> 8) & 0xFF), (byte)((creatureId >> 16) & 0xFF), (byte)((creatureId >> 24) & 0xFF));
+        Color32 idColor32 = new Color32((byte)((creatureId) & 0xFF), (byte)((creatureId >> 8) & 0xFF), (byte)((creatureId >> 16) & 0xFF), 255);
         Color32[] colors32 = new Color32[mesh.vertexCount];
         for (int i = 0; i < colors32.Length; i++) colors32[i] = idColor32;
         mesh.colors32 = colors32;
@@ -255,7 +262,8 @@ public class CreatureFleshBuilder : MonoBehaviour
             }
         }
 
-        float finalRadius = baseRadius * tissueBulk * regionMultiplier;
+        // Global scale-down relative to proper hexagon world sizes
+        float finalRadius = baseRadius * tissueBulk * regionMultiplier * 0.3f;
         
         BoneTag tag = t.GetComponent<BoneTag>();
         if (tag != null) tag.SkinRadius = finalRadius; // Saves to bone for OrganBuilder
@@ -661,11 +669,11 @@ public class CreatureFleshBuilder : MonoBehaviour
         }
 
         mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.boneWeights = weights.ToArray(); mesh.SetTriangles(tris, 0); mesh.bindposes = bindPoses.ToArray(); 
-        
+
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         mesh.RecalculateTangents();
-        
+
         SetupIDAndLayer(featureObj, creatureId, mesh);
         smr.bones = spineChain.ToArray(); smr.sharedMesh = mesh; smr.rootBone = spineChain[0];
     }

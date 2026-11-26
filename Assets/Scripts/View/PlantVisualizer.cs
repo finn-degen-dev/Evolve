@@ -6,12 +6,10 @@ public class PlantVisualizer : MonoBehaviour
     public Material branchMaterial;
     public Material leafMaterial;
     
-    // Decoupled to use Flora profiles exclusively instead of Animal skins
     public Dictionary<string, FloraProfile> availableFlora = new Dictionary<string, FloraProfile>();
 
     public void BuildPlant(PlantDNA dna, float growthScale, uint plantId)
     {
-        // Cleanup old meshes before rebuilding the plant
         foreach(Transform child in transform) {
             if (Application.isPlaying) Destroy(child.gameObject);
             else DestroyImmediate(child.gameObject);
@@ -22,8 +20,8 @@ public class PlantVisualizer : MonoBehaviour
             if (shader == null) shader = Shader.Find("Standard");
             branchMaterial = new Material(shader);
             
-            Color c1 = new Color(0.5f, 0.4f, 0.3f);
-            Color c2 = new Color(c1.r * 0.75f, c1.g * 0.75f, c1.b * 0.8f + 0.05f); // Subtly darker, tiny blue shift
+            Color c1 = new Color(0.65f, 0.5f, 0.35f); 
+            Color c2 = new Color(c1.r * 0.75f, c1.g * 0.75f, c1.b * 0.8f + 0.05f); 
             
             if (branchMaterial.HasProperty("_Col1")) branchMaterial.SetColor("_Col1", c1);
             else branchMaterial.color = c1;
@@ -36,62 +34,88 @@ public class PlantVisualizer : MonoBehaviour
             if (shader == null) shader = Shader.Find("Standard");
             leafMaterial = new Material(shader);
             
-            // Support Alpha Cutout for procedural quad leaves to map shapes correctly
             if (leafMaterial.HasProperty("_AlphaClipThreshold")) leafMaterial.SetFloat("_AlphaClipThreshold", 0.5f);
             leafMaterial.SetFloat("_AlphaTest", 1f);
             leafMaterial.EnableKeyword("_ALPHATEST_ON");
             
-            Color lc1 = dna.LeafColor;
-            Color lc2 = new Color(lc1.r * 0.75f, lc1.g * 0.75f, lc1.b * 0.8f + 0.05f); // Subtly darker, tiny blue shift
+            Color lc1_ = dna.LeafColor;
+            Color lc2_ = new Color(lc1_.r * 0.75f, lc1_.g * 0.75f, lc1_.b * 0.8f + 0.05f); 
             
-            if (leafMaterial.HasProperty("_Col1")) leafMaterial.SetColor("_Col1", lc1);
-            else leafMaterial.color = lc1;
+            if (leafMaterial.HasProperty("_Col1")) leafMaterial.SetColor("_Col1", lc1_);
+            else leafMaterial.color = lc1_;
             
-            if (leafMaterial.HasProperty("_Col2")) leafMaterial.SetColor("_Col2", lc2);
+            if (leafMaterial.HasProperty("_Col2")) leafMaterial.SetColor("_Col2", lc2_);
         }
 
-        // Apply Skins dynamically
         ApplyFlora(branchMaterial, dna.BarkPattern, false);
         ApplyFlora(leafMaterial, dna.LeafPattern, true);
 
         Mesh branchMesh = new Mesh { name = "ProceduralBranches" };
         List<Vector3> verts = new List<Vector3>();
+        List<Vector3> vNormals = new List<Vector3>();
         List<Vector2> vUvs = new List<Vector2>();
         List<int> tris = new List<int>();
 
         Mesh leafMesh = new Mesh { name = "ProceduralLeaves" };
         List<Vector3> lVerts = new List<Vector3>();
+        List<Vector3> lNormals = new List<Vector3>();
         List<Vector2> lUvs = new List<Vector2>();
         List<int> lTris = new List<int>();
-        List<Color> lColors = new List<Color>();
 
-        GenerateBranch(Vector3.zero, Vector3.up, 0, 0f, dna, growthScale, verts, vUvs, tris, lVerts, lUvs, lTris, lColors);
+        GenerateBranch(Vector3.zero, Vector3.up, 0, 0f, dna, growthScale, verts, vNormals, vUvs, tris, lVerts, lNormals, lUvs, lTris);
 
         branchMesh.SetVertices(verts);
+        branchMesh.SetNormals(vNormals);
         branchMesh.SetUVs(0, vUvs);
         branchMesh.SetTriangles(tris, 0);
-        branchMesh.RecalculateNormals();
         branchMesh.RecalculateBounds();
+        branchMesh.RecalculateTangents();
 
         leafMesh.SetVertices(lVerts);
+        leafMesh.SetNormals(lNormals);
         leafMesh.SetUVs(0, lUvs);
         leafMesh.SetTriangles(lTris, 0);
-        leafMesh.SetColors(lColors);
-        leafMesh.RecalculateNormals();
         leafMesh.RecalculateBounds();
+        leafMesh.RecalculateTangents();
+
+        Color32 plantIdColor = new Color32((byte)(plantId & 0xFF), (byte)((plantId >> 8) & 0xFF), (byte)((plantId >> 16) & 0xFF), 128);
+        List<Color32> bColors = new List<Color32>();
+        for (int i = 0; i < verts.Count; i++) bColors.Add(plantIdColor);
+        branchMesh.SetColors(bColors);
+        
+        List<Color32> lColors = new List<Color32>();
+        for (int i = 0; i < lVerts.Count; i++) lColors.Add(plantIdColor);
+        leafMesh.SetColors(lColors);
 
         GameObject branchObj = new GameObject("Branches");
         branchObj.transform.SetParent(transform, false);
         branchObj.AddComponent<MeshFilter>().sharedMesh = branchMesh;
         MeshRenderer branchMR = branchObj.AddComponent<MeshRenderer>();
         branchMR.sharedMaterial = branchMaterial;
+        
+        // Add Collider so the hover scanner can hit the tree!
+        MeshCollider branchMc = branchObj.AddComponent<MeshCollider>();
+        branchMc.sharedMesh = branchMesh;
 
-        // Make sure the ID pass knows this branch shouldn't be clipped
         MaterialPropertyBlock branchMpb = new MaterialPropertyBlock();
         if (branchMaterial.HasProperty("_Tex") && branchMaterial.GetTexture("_Tex") != null) {
             branchMpb.SetTexture("_Tex", branchMaterial.GetTexture("_Tex"));
         }
         branchMpb.SetFloat("_AlphaClipThreshold", -1f); 
+        
+        Random.State oldState = Random.state;
+        Random.InitState((int)plantId);
+
+        // Check if this is a "Coral" (LeafSize == 0 is our heuristic) and assign a vibrant random color to the bark!
+        Color baseBark = dna.LeafSize <= 0.01f ? Random.ColorHSV(0f, 1f, 0.7f, 1f, 0.8f, 1f) : new Color(0.65f, 0.5f, 0.35f);
+        
+        Color barkColor = new Color(
+            Mathf.Clamp01(baseBark.r + Random.Range(-0.05f, 0.15f)), 
+            Mathf.Clamp01(baseBark.g + Random.Range(-0.05f, 0.15f)), 
+            Mathf.Clamp01(baseBark.b + Random.Range(-0.05f, 0.15f))
+        );
+        branchMpb.SetColor("_Col1", barkColor);
+        branchMpb.SetColor("_Col2", new Color(barkColor.r * 0.75f, barkColor.g * 0.75f, barkColor.b * 0.8f + 0.05f));
         branchMR.SetPropertyBlock(branchMpb);
 
         GameObject leafObj = new GameObject("Leaves");
@@ -100,13 +124,42 @@ public class PlantVisualizer : MonoBehaviour
         MeshRenderer leafMR = leafObj.AddComponent<MeshRenderer>();
         leafMR.sharedMaterial = leafMaterial;
 
-        // Apply MaterialPropertyBlock so the Override Material (ID Pass) picks up the texture to perform Alpha Clipping properly!
         MaterialPropertyBlock leafMpb = new MaterialPropertyBlock();
         if (leafMaterial.HasProperty("_Tex") && leafMaterial.GetTexture("_Tex") != null) {
             leafMpb.SetTexture("_Tex", leafMaterial.GetTexture("_Tex"));
         }
         leafMpb.SetFloat("_AlphaClipThreshold", 0.5f);
+
+        float h, s, v;
+        Color.RGBToHSV(dna.LeafColor, out h, out s, out v);
+        h = Mathf.Repeat(h + Random.Range(-0.15f, 0.15f), 1f);
+        s = Mathf.Clamp01(s + Random.Range(-0.2f, 0.2f));
+        v = Mathf.Clamp01(v + Random.Range(-0.1f, 0.2f));
+        Color lc1 = Color.HSVToRGB(h, s, v);
+        Color lc2 = new Color(lc1.r * 0.75f, lc1.g * 0.75f, lc1.b * 0.8f + 0.05f);
+
+        leafMpb.SetColor("_Col1", lc1);
+        leafMpb.SetColor("_Col2", lc2);
         leafMR.SetPropertyBlock(leafMpb);
+        
+        Random.state = oldState;
+
+        int layer = LayerMask.NameToLayer("ID");
+        if (layer > -1) { branchObj.layer = layer; leafObj.layer = layer; }
+        
+        IDMapObject branchIdObj = branchObj.AddComponent<IDMapObject>();
+        if (branchIdObj != null)
+        {
+            branchIdObj.groupId = plantId;
+            branchIdObj.setColorsOnStart = false;
+        }
+        
+        IDMapObject leafIdObj = leafObj.AddComponent<IDMapObject>();
+        if (leafIdObj != null)
+        {
+            leafIdObj.groupId = plantId;
+            leafIdObj.setColorsOnStart = false;
+        }
     }
     
     private void ApplyFlora(Material mat, string pattern, bool isLeaf)
@@ -115,7 +168,6 @@ public class PlantVisualizer : MonoBehaviour
         {
             if (mat.HasProperty("_Tex") && flora.BaseTexture != null) mat.SetTexture("_Tex", flora.BaseTexture); 
             
-            // Force exactly 1x1 mapping on leaves so drawn custom alpha shapes fit onto the standard quad flawlessly
             Vector2 finalScale = isLeaf ? new Vector2(1, 1) : flora.TextureScale;
             if (mat.HasProperty("_TexScale")) mat.SetVector("_TexScale", new Vector4(finalScale.x, finalScale.y, 0, 0)); 
             
@@ -135,28 +187,23 @@ public class PlantVisualizer : MonoBehaviour
         }
     }
 
-    private void GenerateBranch(Vector3 start, Vector3 dir, int depth, float startV, PlantDNA dna, float scale, List<Vector3> verts, List<Vector2> vUvs, List<int> tris, List<Vector3> lVerts, List<Vector2> lUvs, List<int> lTris, List<Color> lColors)
+    private void GenerateBranch(Vector3 start, Vector3 dir, int depth, float startV, PlantDNA dna, float scale, List<Vector3> verts, List<Vector3> vNormals, List<Vector2> vUvs, List<int> tris, List<Vector3> lVerts, List<Vector3> lNormals, List<Vector2> lUvs, List<int> lTris)
     {
         if (depth > dna.MaxDepth) return;
 
-        // Apply tropism (gravitational pull and light phototropism attraction)
         Vector3 gravity = Vector3.down * dna.Gravitropism;
-        Vector3 light = Vector3.up * dna.Phototropism; // Simplifying light direction as upwards
+        Vector3 light = Vector3.up * dna.Phototropism; 
         
         Vector3 modifiedDir = (dir + gravity + light).normalized;
         
         float length = dna.InternodeLength * scale * (1f - (float)depth / (dna.MaxDepth + 1));
         float radius = length * 0.15f;
         
-        // Push actual branch start point back into the parent joint's radius to seamlessly hide gaps
         Vector3 actualStart = depth == 0 ? start : start - modifiedDir * radius * 0.8f;
         Vector3 end = start + modifiedDir * length;
 
-        // Map world space length directly to V coordinates to maintain physical texture continuity.
-        // Reduced from 0.1f to 0.05f to make default bark textures twice as large/readable.
         float endV = startV + (length * 0.05f);
 
-        // Create volumetric cylinder for the branch
         int radialSegments = 5;
         int vStart = verts.Count;
         
@@ -168,73 +215,62 @@ public class PlantVisualizer : MonoBehaviour
         for (int i = 0; i <= radialSegments; i++)
         {
             float angle = (float)i / radialSegments * Mathf.PI * 2f;
-            Vector3 offset = (right * Mathf.Cos(angle) + up * Mathf.Sin(angle));
+            Vector3 normal = (right * Mathf.Cos(angle) + up * Mathf.Sin(angle)).normalized;
+            Vector3 offset = normal * radius;
             
             float uMapping = (float)i / radialSegments;
             
-            verts.Add(actualStart + offset * radius);
+            verts.Add(actualStart + offset);
             vUvs.Add(new Vector2(uMapping, startV));
+            vNormals.Add(normal);
             
-            verts.Add(end + offset * (radius * 0.5f));
+            verts.Add(end + normal * (radius * 0.5f));
             vUvs.Add(new Vector2(uMapping, endV));
+            vNormals.Add(normal);
         }
 
         for (int i = 0; i < radialSegments; i++)
         {
             int baseIdx = vStart + i * 2;
             
-            // Front/Outward Clockwise Winding for normal mapping correctness
             tris.Add(baseIdx); tris.Add(baseIdx + 2); tris.Add(baseIdx + 1);
             tris.Add(baseIdx + 1); tris.Add(baseIdx + 2); tris.Add(baseIdx + 3);
         }
 
-        // Generate leaves at the extremities of the plant network
-        if (depth >= dna.MaxDepth - 1)
+        // Only generate leaf geometry if LeafSize is strictly > 0. (Corals/Dead Trees have 0)
+        if (depth >= dna.MaxDepth - 1 && dna.LeafSize > 0.01f)
         {
             int lvStart = lVerts.Count;
             float leafSize = dna.LeafSize * scale;
             
             Vector3 leafRight = right * (leafSize * 0.5f);
             
-            // Add a small randomized tilt offset to each leaf so they catch directional lighting uniquely
             Vector3 tilt = new Vector3(Random.Range(-0.1f, 0.1f), Random.Range(-0.1f, 0.1f), Random.Range(-0.1f, 0.1f)) * leafSize;
             Vector3 fwdOff = (modifiedDir * leafSize) + tilt;
             
-            // Front Verts - Standard Quad 2D setup facing outwards perfectly mapping to (0,0)->(1,1) UV space
-            // Bottom-Left (0, 0)
-            lVerts.Add(end - leafRight); lUvs.Add(new Vector2(0, 0));
-            // Top-Left (0, 1)
-            lVerts.Add(end + fwdOff - leafRight); lUvs.Add(new Vector2(0, 1));
-            // Top-Right (1, 1)
-            lVerts.Add(end + fwdOff + leafRight); lUvs.Add(new Vector2(1, 1));
-            // Bottom-Right (1, 0)
-            lVerts.Add(end + leafRight); lUvs.Add(new Vector2(1, 0));
-
-            // Back Verts - Exact same locations, isolated for independent normal calculations
             lVerts.Add(end - leafRight); lUvs.Add(new Vector2(0, 0));
             lVerts.Add(end + fwdOff - leafRight); lUvs.Add(new Vector2(0, 1));
             lVerts.Add(end + fwdOff + leafRight); lUvs.Add(new Vector2(1, 1));
             lVerts.Add(end + leafRight); lUvs.Add(new Vector2(1, 0));
 
-            // Front Winding (Clockwise)
+            lVerts.Add(end - leafRight); lUvs.Add(new Vector2(0, 0));
+            lVerts.Add(end + fwdOff - leafRight); lUvs.Add(new Vector2(0, 1));
+            lVerts.Add(end + fwdOff + leafRight); lUvs.Add(new Vector2(1, 1));
+            lVerts.Add(end + leafRight); lUvs.Add(new Vector2(1, 0));
+
+            Vector3 frontNormal = Vector3.Cross((end + fwdOff - leafRight) - (end - leafRight), (end + leafRight) - (end - leafRight)).normalized;
+            if (Vector3.Dot(frontNormal, modifiedDir) < 0) frontNormal = -frontNormal;
+
+            for(int i=0; i<4; i++) lNormals.Add(frontNormal);
+            for(int i=0; i<4; i++) lNormals.Add(-frontNormal);
+
             lTris.Add(lvStart); lTris.Add(lvStart + 1); lTris.Add(lvStart + 2);
             lTris.Add(lvStart); lTris.Add(lvStart + 2); lTris.Add(lvStart + 3);
             
-            // Back Winding (Counter-Clockwise)
             lTris.Add(lvStart + 4); lTris.Add(lvStart + 6); lTris.Add(lvStart + 5);
             lTris.Add(lvStart + 4); lTris.Add(lvStart + 7); lTris.Add(lvStart + 6);
-
-            Color varColor = new Color(
-                Mathf.Clamp01(dna.LeafColor.r + Random.Range(-0.15f, 0.15f)),
-                Mathf.Clamp01(dna.LeafColor.g + Random.Range(-0.15f, 0.15f)),
-                Mathf.Clamp01(dna.LeafColor.b + Random.Range(-0.15f, 0.15f))
-            );
-            
-            // Apply color to all 8 created vertices
-            for (int i = 0; i < 8; i++) lColors.Add(varColor);
         }
 
-        // Spawn child branches recursively using mathematical fractal patterns
         if (depth < dna.MaxDepth)
         {
             for (int i = 0; i < dna.BranchesPerNode; i++)
@@ -245,7 +281,7 @@ public class PlantVisualizer : MonoBehaviour
                 Quaternion rot = Quaternion.LookRotation(modifiedDir, up) * Quaternion.Euler(pitch, yaw, 0);
                 Vector3 childDir = rot * Vector3.forward;
                 
-                GenerateBranch(end, childDir, depth + 1, endV, dna, scale, verts, vUvs, tris, lVerts, lUvs, lTris, lColors);
+                GenerateBranch(end, childDir, depth + 1, endV, dna, scale, verts, vNormals, vUvs, tris, lVerts, lNormals, lUvs, lTris);
             }
         }
     }

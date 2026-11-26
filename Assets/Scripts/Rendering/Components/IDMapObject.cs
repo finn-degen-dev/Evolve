@@ -4,9 +4,12 @@ using UnityEngine;
 public class IDMapObject : MonoBehaviour
 {
     public uint groupId = 0;
+    public bool setColorsOnStart = true;
 
     void Start()
     {
+        if (!setColorsOnStart) return;
+
         if (groupId == 0) groupId = (uint)Random.Range(1, int.MaxValue);
 
         Color32 idColor = new Color32(

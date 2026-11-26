@@ -164,13 +164,17 @@ public class OrganBuilder : MonoBehaviour
         if (layer > -1) obj.layer = layer;
 
         IDMapObject idObj = obj.AddComponent<IDMapObject>();
-        idObj.groupId = creatureId;
+        if (idObj != null)
+        {
+            idObj.groupId = creatureId;
+            idObj.setColorsOnStart = false;
+        }
 
         MeshFilter mf = obj.GetComponent<MeshFilter>();
         if (mf != null && mf.sharedMesh != null)
         {
             Mesh mesh = mf.sharedMesh; 
-            Color32 idColor32 = new Color32((byte)(creatureId & 0xFF), (byte)((creatureId >> 8) & 0xFF), (byte)((creatureId >> 16) & 0xFF), (byte)((creatureId >> 24) & 0xFF));
+            Color32 idColor32 = new Color32((byte)(creatureId & 0xFF), (byte)((creatureId >> 8) & 0xFF), (byte)((creatureId >> 16) & 0xFF), 255);
             Color32[] colors32 = new Color32[mesh.vertexCount];
             for (int i = 0; i < colors32.Length; i++) colors32[i] = idColor32;
             mesh.colors32 = colors32;

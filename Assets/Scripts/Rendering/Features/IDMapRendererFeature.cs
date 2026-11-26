@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Experimental.Rendering; // Required for GraphicsFormat
 
 public class IDMapRendererFeature : ScriptableRendererFeature
 {
@@ -63,6 +64,9 @@ public class IDMapRendererFeature : ScriptableRendererFeature
             RenderTextureDescriptor desc = cameraData.cameraTargetDescriptor;
             desc.msaaSamples = 1; // Force 1 for ID and Normal Maps
             desc.depthBufferBits = 0;
+            
+            // Force an explicitly 4-channel format. HDR defaults to B10G11R11 which drops the alpha channel completely!
+            desc.graphicsFormat = GraphicsFormat.R8G8B8A8_UNorm;
             desc.colorFormat = RenderTextureFormat.ARGB32;
 
             // 1. Create ID and Normal Map textures (Render Graph handles lifecycle automatically)
@@ -96,6 +100,7 @@ public class IDMapRendererFeature : ScriptableRendererFeature
 
                 builder.SetRenderFunc((RenderIDData data, RasterGraphContext context) =>
                 {
+                    // Clears to (0, 0, 0, 0), establishing our Sky Alpha as 0.0
                     context.cmd.ClearRenderTarget(false, true, Color.clear);
                     context.cmd.DrawRendererList(data.rendererList);
                 });

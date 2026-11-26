@@ -138,7 +138,7 @@ public void InitializeLocomotion(SimCreatureState state)
                 for (int i = 0; i < limb.joints.Length - 1; i++)
                 {
                     float dist = Vector3.Distance(limb.joints[i].position, limb.joints[i+1].position);
-                    if (dist <= 0.01f) dist = 0.1f;
+                    if (dist <= 0.001f) dist = 0.01f;
                     limb.lengths[i] = dist;
                     limb.totalLength += dist;
                 }
@@ -148,20 +148,16 @@ public void InitializeLocomotion(SimCreatureState state)
                 Vector3 restDir = (restTip - restRoot).normalized;
                 Vector3 idealRest = restRoot + restDir * (limb.totalLength * 0.75f);
                 
-                if (limb.type == LimbType.Leg)
-                {
-                    if (Physics.Raycast(idealRest + Vector3.up * 5f, Vector3.down, out RaycastHit hit, 10f))
-                        idealRest = hit.point;
-                    else
-                        idealRest.y = 0f;
-                    Vector3 socketXZ = new Vector3(restRoot.x, 0, restRoot.z);
-                    Vector3 tipXZ = new Vector3(idealRest.x, 0, idealRest.z);
-                    limb.stepOffsetFromSocket = transform.InverseTransformDirection(tipXZ - socketXZ);
-                }
+                int idLayer = LayerMask.NameToLayer("ID");
+                int layerMask = idLayer > -1 ? ~((1 << 4) | (1 << idLayer)) : ~(1 << 4); // Ignore Water and ID layers
+                
+                if (Physics.Raycast(idealRest + Vector3.up * 100f, Vector3.down, out RaycastHit hit, 200f, layerMask))
+                    idealRest = hit.point;
                 else
-                {
-                    limb.stepOffsetFromSocket = Vector3.zero;
-                }
+                    idealRest.y = 0f;
+                Vector3 socketXZ = new Vector3(restRoot.x, 0, restRoot.z);
+                Vector3 tipXZ = new Vector3(idealRest.x, 0, idealRest.z);
+                limb.stepOffsetFromSocket = transform.InverseTransformDirection(tipXZ - socketXZ);
                 
                 limb.ikTarget = idealRest;
                 limb.stepStart = idealRest;
@@ -199,7 +195,7 @@ public void InitializeLocomotion(SimCreatureState state)
         }
     }
     
-    float maxRequiredRootHeight = 0.5f;
+    float maxRequiredRootHeight = 0.05f;
     foreach (var limb in _limbs)
     {
         if (limb.type == LimbType.Leg)
@@ -212,7 +208,7 @@ public void InitializeLocomotion(SimCreatureState state)
             float verticalDrop = localSpineOffset.y * spineStiffness;
             float stretchLimit = limb.totalLength * 0.75f;
             float horizontalSpread = limb.stepOffsetFromSocket.magnitude;
-            float targetLegHeight = 0.5f;
+            float targetLegHeight = limb.totalLength * 0.8f;
             if (stretchLimit > horizontalSpread)
                 targetLegHeight = Mathf.Sqrt((stretchLimit * stretchLimit) - (horizontalSpread * horizontalSpread));
             float requiredRootHeight = targetLegHeight - verticalDrop;
@@ -220,25 +216,36 @@ public void InitializeLocomotion(SimCreatureState state)
                 maxRequiredRootHeight = requiredRootHeight;
         }
     }
-    _bodyHeightOffset = maxRequiredRootHeight - 0.2f;
-    if (_bodyHeightOffset < 0.5f) _bodyHeightOffset = 0.5f;
+    _bodyHeightOffset = maxRequiredRootHeight * 0.8f;
+    if (_bodyHeightOffset < 0.02f) _bodyHeightOffset = 0.02f;
     for (int i = 0; i < 300; i++)
     {
-        _pathPositions.Add(transform.position - transform.forward * (i * 0.1f));
+        _pathPositions.Add(transform.position - transform.forward * (i * 0.02f));
         _pathRotations.Add(transform.rotation);
     }
 }
 
 void LateUpdate()
 {
-    if (_spine.Count == 0 || _simState == null) return;
+    if (_spine.Count == 0 || _simState == null || _simState.IsDead) return;
     
+    int idLayer = LayerMask.NameToLayer("ID");
+    int layerMask = idLayer > -1 ? ~((1 << 4) | (1 << idLayer)) : ~(1 << 4); // Ignore Water and ID Layers (to prevent self-collisions)
     Vector3 groundNormal = Vector3.up;
     float groundY = 0f;
-    if (Physics.Raycast(_simState.Position + Vector3.up * 5f, Vector3.down, out RaycastHit hit, 10f))
+    // Cast from high up to gracefully handle massive stylized hex cliffs
+    if (Physics.Raycast(_simState.Position + Vector3.up * 100f, Vector3.down, out RaycastHit hit, 200f, layerMask))
     {
         groundNormal = hit.normal;
         groundY = hit.point.y;
+    }
+
+    // Dynamic water float handling for creatures venturing into deep hexes 
+    float waterLevel = WorldGenerator.CurrentWaterLevel;
+    if (groundY < waterLevel && !_simState.IsAquatic)
+    {
+        groundY = waterLevel; // Float on the surface of the river/ocean
+        groundNormal = Vector3.up;
     }
     
     Vector3 targetPos = _simState.Position;
@@ -249,7 +256,7 @@ void LateUpdate()
     transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 5f);
     
     float distSinceLast = Vector3.Distance(transform.position, _pathPositions[0]);
-    if (distSinceLast > 0.05f)
+    if (distSinceLast > 0.01f)
     {
         _pathPositions.Insert(0, transform.position);
         _pathRotations.Insert(0, transform.rotation);
@@ -319,10 +326,13 @@ void LateUpdate()
             Vector3 socketPos = limb.joints[0].position;
             Vector3 worldOffset = _simState.Rotation * limb.stepOffsetFromSocket;
             Vector3 desiredPos = socketPos + worldOffset;
-            if (Physics.Raycast(desiredPos + Vector3.up * 5f, Vector3.down, out RaycastHit hitLeg, 10f))
+            
+            // Cast from high up to handle stepping onto steep hex walls
+            if (Physics.Raycast(desiredPos + Vector3.up * 100f, Vector3.down, out RaycastHit hitLeg, 200f, layerMask))
                 desiredPos = hitLeg.point;
             else
                 desiredPos.y = groundY;
+                
             float err = Vector2.Distance(new Vector2(limb.ikTarget.x, limb.ikTarget.z), new Vector2(desiredPos.x, desiredPos.z));
             float distToTarget = Vector3.Distance(socketPos, limb.ikTarget);
             bool opposingGroupStepping = false;
@@ -342,10 +352,12 @@ void LateUpdate()
                 limb.stepStart = limb.ikTarget;
                 Vector3 stepForward = transform.forward * (_simState.StepDistance * 0.5f);
                 limb.stepEnd = desiredPos + stepForward;
-                if (Physics.Raycast(limb.stepEnd + Vector3.up * 5f, Vector3.down, out RaycastHit hitEnd, 10f))
+                
+                if (Physics.Raycast(limb.stepEnd + Vector3.up * 100f, Vector3.down, out RaycastHit hitEnd, 200f, layerMask))
                     limb.stepEnd = hitEnd.point;
                 else
                     limb.stepEnd.y = groundY;
+                    
                 limb.stepProgress = 0f;
             }
             if (limb.isStepping)

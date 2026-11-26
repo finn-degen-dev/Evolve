@@ -59,6 +59,37 @@
         </ui:VisualElement>
     </ui:VisualElement>
 
+    <!-- IN-GAME HUD -->
+    <ui:VisualElement name="game-hud" class="fullscreen-hud" style="display: none; picking-mode: ignore;">
+        
+        <!-- TOP STATUS BAR -->
+        <ui:VisualElement class="top-bar">
+            <ui:Label name="lbl-time" text="TIME: 0.0s" class="hud-label" />
+            <ui:Label name="lbl-gen" text="GENERATION: 1" class="hud-label" />
+            <ui:Label name="lbl-pop" text="POPULATION: 0" class="hud-label" />
+        </ui:VisualElement>
+
+        <!-- TOP RIGHT GRAPH -->
+        <ui:VisualElement class="graph-panel">
+            <ui:Label text="FITNESS HISTORY" class="graph-title" />
+            <ui:VisualElement name="graph-container" class="graph-content" />
+        </ui:VisualElement>
+
+        <!-- BOTTOM LEFT MINIMAP -->
+        <ui:VisualElement name="minimap-panel" class="minimap-panel">
+            <ui:VisualElement name="minimap-container" class="minimap-texture" />
+            <ui:Label text="WORLD MAP" class="minimap-title" />
+        </ui:VisualElement>
+
+        <!-- HOVER SCANNER HUD -->
+        <ui:VisualElement name="hover-scanner-panel" class="hover-panel" style="display: none;">
+            <ui:Label name="hover-title" text="SCANNER OFFLINE" class="hover-title" />
+            <ui:VisualElement class="hover-divider" />
+            <ui:Label name="hover-data" text="Awaiting data..." class="hover-data-text" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+
     <!-- PAUSE MENU OVERLAY -->
     <ui:VisualElement name="pause-menu-screen" class="screen-container" style="display: none;">
         <ui:VisualElement class="center-panel">
@@ -76,18 +107,11 @@
     </ui:VisualElement>
 
    <!-- LOADING SCREEN OVERLAY -->
-    <ui:VisualElement name="loading-screen" class="loading-overlay" style="display: none;">
+    <ui:VisualElement name="loading-screen" class="loading-overlay fullscreen-bg" style="display: none;">
         <ui:VisualElement class="loading-container">
             <ui:Label text="LOADING..." class="loading-text" />
             <ui:VisualElement name="loading-spinner" class="loading-spinner-small" />
         </ui:VisualElement>
     </ui:VisualElement> 
-
-    <!-- IN-GAME HUD: HOVER -->
-    <ui:VisualElement name="hover-scanner-panel" class="hover-panel" style="display: none;">
-        <ui:Label name="hover-title" text="SCANNER OFFLINE" class="hover-title" />
-        <ui:VisualElement class="hover-divider" />
-        <ui:Label name="hover-data" text="Awaiting data..." class="hover-data-text" />
-    </ui:VisualElement>
 
 </ui:UXML>

@@ -144,6 +144,58 @@
 .unity-base-slider__tracker-fill { background-image: none; background-color: #2ED1E5; }
 
 /* =========================================================================
+   GAMEPLAY HUD
+   ========================================================================= */
+.fullscreen-hud {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+}
+
+.top-bar {
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 50px; background-color: rgba(6, 26, 36, 0.95);
+    border-bottom-width: 4px; border-color: #2ED1E5;
+    flex-direction: row; justify-content: space-around; align-items: center;
+}
+
+.hud-label {
+    font-size: 28px; color: #00FFCC; text-shadow: 2px 2px 0px #02080C;
+}
+
+.minimap-panel {
+    position: absolute; bottom: 20px; left: 20px;
+    width: 220px; height: 250px;
+    background-color: rgba(6, 26, 36, 0.95);
+    border-width: 2px; border-color: #2ED1E5; border-bottom-width: 6px;
+    padding: 10px; align-items: center;
+}
+
+.minimap-texture {
+    width: 200px; height: 200px;
+    background-color: #02080C;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.minimap-title {
+    font-size: 20px; color: #00FFCC; margin-top: 5px;
+}
+
+.graph-panel {
+    position: absolute; top: 70px; right: 20px;
+    width: 320px; height: 200px;
+    background-color: rgba(6, 26, 36, 0.95);
+    border-width: 2px; border-color: #2ED1E5; border-bottom-width: 6px;
+    padding: 10px;
+}
+
+.graph-title {
+    font-size: 20px; color: #00FFCC; -unity-text-align: middle-center; border-bottom-width: 2px; border-color: #2ED1E5; margin-bottom: 5px;
+}
+
+.graph-content {
+    flex-grow: 1; flex-direction: row; align-items: flex-end;
+}
+
+/* =========================================================================
    HOVER SCANNER HUD
    ========================================================================= */
 .hover-panel {
@@ -153,9 +205,9 @@
     border-width: 2px; border-color: #2ED1E5; border-bottom-width: 6px;
     picking-mode: ignore; /* Prevents blocking camera controls */
 }
-.hover-title { font-size: 28px; color: #00FFCC; text-shadow: 2px 2px 0px #02080C; }
+.hover-title { font-size: 24px; color: #00FFCC; text-shadow: 2px 2px 0px #02080C; }
 .hover-divider { height: 2px; background-color: #2ED1E5; margin: 8px 0; }
-.hover-data-text { font-size: 24px; color: #B0FBFF; white-space: normal; }
+.hover-data-text { font-size: 22px; color: #B0FBFF; white-space: normal; }
 
 /* =========================================================================
    LOADING SCREEN

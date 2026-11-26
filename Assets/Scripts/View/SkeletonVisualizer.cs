@@ -40,7 +40,7 @@ public class SkeletonVisualizer : MonoBehaviour
 
         LineRenderer lr = boneObj.AddComponent<LineRenderer>();
         lr.material = boneMaterial;
-        lr.startWidth = 0.1f; lr.endWidth = 0.02f;
+        lr.startWidth = 0.01f; lr.endWidth = 0.002f;
         lr.positionCount = 2; lr.useWorldSpace = true;
         
         Color boneColor = Color.cyan;
@@ -53,11 +53,11 @@ public class SkeletonVisualizer : MonoBehaviour
         
         GameObject textObj = new GameObject("InfoLabel");
         textObj.transform.SetParent(boneObj.transform);
-        textObj.transform.localPosition = new Vector3(0, 0.2f, simBone.Length * 0.5f);
+        textObj.transform.localPosition = new Vector3(0, 0.05f, simBone.Length * 0.5f);
         
         TextMesh tm = textObj.AddComponent<TextMesh>();
-        tm.text = $"{simBone.Name}\n{simBone.Type}\nLen: {simBone.Length:F1}";
-        tm.characterSize = 0.05f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = Color.yellow;
+        tm.text = $"{simBone.Name}\n{simBone.Type}\nLen: {simBone.Length:F2}";
+        tm.characterSize = 0.005f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = Color.yellow;
         
         _renderData.Add((boneObj.transform, simBone.Length, lr, tm));
         

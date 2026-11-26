@@ -27,6 +27,8 @@ public class WorldGenerator : MonoBehaviour
     public HexGridData gridData { get; private set; }
     private System.Random rng;
 
+    public static float CurrentWaterLevel;
+
     public void GenerateWorld()
     {
         IEnumerator routine = GenerateWorldAsync();
@@ -35,6 +37,8 @@ public class WorldGenerator : MonoBehaviour
 
     public IEnumerator GenerateWorldAsync()
     {
+        CurrentWaterLevel = waterLevel * heightMultiplier;
+
         gridData = new HexGridData();
         rng = new System.Random(currentSeed);
         float seedOffsetX = (float)(rng.NextDouble() * 20000.0 - 10000.0);
@@ -281,7 +285,8 @@ public class WorldGenerator : MonoBehaviour
                 }
                 else
                 {
-                    if (cell.moisture < 0.5f) cell.biome = BiomeType.Tundra;
+                    if (cell.temperature < 0.15f) cell.biome = BiomeType.IceCap;
+                    else if (cell.moisture < 0.5f) cell.biome = BiomeType.Tundra;
                     else cell.biome = BiomeType.Taiga;
                 }
             }
