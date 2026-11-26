@@ -19,9 +19,9 @@ Instead of pre-authored maps or static character models, both the planet and its
 * **Climate & Biome Generation:** Hex-grid terrain classified by elevation, moisture, and latitude (including polar ice caps and multi-variant biome textures).
 * **Dynamic Rivers & Waterfalls:** Rivers flow downhill from high-altitude springs to the ocean, carving waterfalls across cliff drops and increasing local moisture (transforming surrounding arid tiles into lush vegetation).
 
-![World Impressions](Devlogs/devlog-1.png)
-![Fixed Poles and Depth Water Shading](Devlogs/devlog3.png)
-![Rivers and Waterfalls](Devlogs/devlog6.png)
+![World Impressions](Devlogs/devlog7.png)
+![Fixed Poles and Depth Water Shading](Devlogs/devlog2.png)
+![Rivers and Ice Waterfalls](Devlogs/devlog3.png)
 
 ---
 
@@ -31,16 +31,16 @@ Instead of pre-authored maps or static character models, both the planet and its
 
 | Shoreline Foam | Underwater Ecosystems | Distance Foliage Culling |
 | :---: | :---: | :---: |
-| ![Foam](Devlogs/devlog9.png) | ![Underwater](Devlogs/devlog5.png) | ![Culling](Devlogs/devlog10.png) |
+| ![Shoreline Foam](Devlogs/devlog9.png) | ![Underwater Ecosystems](Devlogs/devlog8.png) | ![Distance Foliage Culling](Devlogs/devlog5.png) |
 
 ---
 
 ### 3. Procedural Creatures, Organs & Survivability
 * **Runtime 3D Mesh Generation:** Parametric creature body plans (e.g., Biped, Spider, Centipede, Lizard, Tentacle) with blended limb/shoulder geometry and procedural surface traits (**fur, scales, frills, multiple eyes, teeth**).
 * **Organ & Energy Trade-Offs:** Sensory and combat organs (*vision range, hearing range, bite damage*) scale creature capabilities at the cost of higher energy consumption and mass/speed adjustments.
-* **Survivability Heuristics:** Aposematic **warning ratings** (e.g., red predator coloration) vs. **attractiveness ratings**, plus physiological states like adrenaline speed bursts.
+* **Survivability Heuristics:** Aposematic **warning ratings** (e.g., predator coloration) vs. **attractiveness ratings**, plus physiological states like adrenaline speed bursts.
 
-![Procedural Creatures, Organs and Survivability](Devlogs/devlog11.png)
+![Procedural Creature Traits: Fur, Frill and Scales](Devlogs/devlog10.png)
 
 ---
 
